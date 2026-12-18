@@ -21,6 +21,17 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
+### dgkn Code in 32 Sekunden
+
+Wie bei Claude Code oder Codex beschreibst du im Terminal, was sich im Projekt ändern soll.
+**dgkn Code ist für lokale KI-Modelle mit Ollama entwickelt.** Das Dashboard zeigt, wie viel
+Grafikspeicher dein Modell voraussichtlich braucht. Mit F3 siehst du, was im Modellkontext steckt.
+Mit F4 prüfst du die Änderungen und die Testausgaben.
+
+![Animierte Demo mit Ollama, Hardware-Dashboard, Befehlsmenü, Diff-Freigabe, Modellkontext und Testbericht](docs/screenshots/dgkn-Code.gif)
+
+*Beispielsitzung mit einem API-Endpunkt. Die Modellberechnung läuft bei lokaler Konfiguration auf deinem Rechner. Webabrufe und Skill-Downloads benötigen Internet.*
+
 ![dgkn Code – Hauptansicht mit Dashboard, Tool-Diffs und Aufgabenergebnis](docs/screenshots/main.png)
 
 > Die Screenshots zeigen die Oberfläche mit einer Demo-Sitzung.
