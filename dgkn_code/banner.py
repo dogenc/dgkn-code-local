@@ -1,0 +1,45 @@
+"""Pferdeporträt für die Kopfzeile und die große Logoansicht."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image as Bitmap
+from rich.text import Text
+from textual.containers import Horizontal
+from textual.widgets import Static
+from textual_image.widget import Image
+
+from . import theme as T
+from .config import VERSION
+from .theme import CYAN as ACCENT2, MUTED, PINK as ACCENT
+
+
+@lru_cache(maxsize=2)
+def horse_portrait(background: str) -> Bitmap.Image:
+    # Auch Renderer mit reinem RGB-Farbraum sollen die Fläche der TUI übernehmen.
+    with Bitmap.open(Path(__file__).with_name("horse.png")) as horse:
+        portrait = Bitmap.new("RGB", horse.size, background)
+        portrait.paste(horse, mask=horse.getchannel("A"))
+    return portrait
+
+
+def build_banner(model: str = "", params: str = "", cwd: str = "") -> Horizontal:
+    info = Text()
+    info.append("dgkn", style=f"bold {T.CYAN}")
+    info.append(" Code", style=f"bold {T.TEXT}")
+    info.append(f"  v{VERSION}", style=T.DIM)
+    info.append("\nDein Coding-Agent, läuft komplett lokal auf Ollama.\n\n", style=T.MUTED)
+    for label, val in (("Modell", model), ("Setup", params), ("Ordner", cwd)):
+        if val:
+            info.append(f"{label:<8}", style=T.DIM)
+            info.append(val + "\n", style=T.SOFT)
+    info.append("\nSchreib einfach, was du brauchst, zum Beispiel ", style=T.MUTED)
+    info.append("„erklär mir dieses Projekt“", style=T.CYAN)
+    info.append(".", style=T.MUTED)
+
+    return Horizontal(
+        Image(horse_portrait(T.NIGHT), classes="banner-horse"),
+        Static(info, classes="banner-info"),
+        classes="banner",
+    )

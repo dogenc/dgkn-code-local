@@ -1,0 +1,351 @@
+![dgkn Code v1.0.001 – lokal mit Ollama für Windows 10/11 und Python 3.10+](docs/screenshots/header.png)
+
+<p align="center">
+  <strong>Dein lokaler Coding-Agent fürs Terminal</strong><br>
+  Beschreibe deine Aufgabe. dgkn Code durchsucht dein Projekt, zeigt dir die Änderungen als Diff und führt Tests aus.
+</p>
+
+<p align="center">
+  <a href="#installation"><strong>Installation</strong></a> &nbsp;·&nbsp;
+  <a href="#bedienung">Bedienung</a> &nbsp;·&nbsp;
+  <a href="#sicherheit">Sicherheit</a>
+</p>
+
+![dgkn Code – Hauptansicht mit Dashboard, Tool-Diffs und Aufgabenergebnis](docs/screenshots/main.png)
+
+> Die Screenshots zeigen die Oberfläche mit einer Demo-Sitzung.
+
+## Inhalt
+
+- [Highlights](#highlights)
+- [Installation](#installation)
+- [Start](#start)
+- [Bedienung](#bedienung)
+- [Kopfzeile und Intro](#kopfzeile-und-intro)
+- [Dashboard (F2)](#dashboard-f2-oder-dash-einaus)
+- [Modellkontext (F3)](#modellkontext-f3)
+- [Aufgabenergebnis (F4)](#aufgabenergebnis-f4)
+- [Befehlsmenü (F1)](#befehlsmenü-f1)
+- [Befehle in normaler Sprache](#befehle-in-normaler-sprache)
+- [Sitzungen fortsetzen](#sitzungen-fortsetzen)
+- [Effort](#effort)
+- [Skills und Plugins](#skills-und-plugins)
+- [Sicherheit](#sicherheit)
+- [Tools des Agenten](#tools-des-agenten)
+- [Projekt-Anweisungen](#projekt-anweisungen)
+- [Dateien](#dateien)
+- [Tests](#tests)
+- [Lizenz](#lizenz)
+
+## Highlights
+
+- **100 % lokal:** läuft mit Ollama-Modellen auf deinem Rechner, auch ohne Internet.
+- **Echte Werkzeuge:** Dateien lesen, schreiben und editieren, `glob`/`grep`, PowerShell-Befehle,
+  Webseiten abrufen – mit Diff-Vorschau vor jeder Änderung.
+- **Prüft sich selbst:** Syntax-Check nach jeder Änderung, Testläufe, Ergebnisbericht mit echten Diffs
+  und Befehlsausgaben (F4).
+- **Skills wie bei Claude Code:** Pakete wie [obra/superpowers](https://github.com/obra/superpowers)
+  oder [anthropics/skills](https://github.com/anthropics/skills) installieren – der Agent sucht bei
+  Bedarf sogar selbst nach passenden Skills.
+- **Hardware-Dashboard:** VRAM/RAM live, Kontext-Regler mit KV-Cache-Rechnung und Selbst-Eichung über
+  Ollama – du siehst sofort, welche Kontextlänge komplett in die GPU passt.
+- **Sicherheit ab Werk:** Ordner-Vertrauen, Schutz vor Geheimnis-Dateien, Warnung bei riskanten
+  Befehlen, Audit-Log – auch im YOLO-Modus.
+- **Sitzungen fortsetzen:** vollständiger Verlauf pro Ordner, automatische Zusammenfassung bei vollem
+  Kontext, `/resume` wie `claude --continue`.
+- **Bedienbar wie ein Profi-Tool:** Textual-TUI mit Pferdeporträt, Matrix-Intro, durchsuchbarem
+  Befehlsmenü (F1) und Befehlen in normaler Sprache.
+
+## Installation
+
+Voraussetzungen: **Windows 10/11**, **Python 3.10+** und **[Ollama](https://ollama.com/download)**.
+
+### 1. Ollama installieren und ein Modell laden
+
+```powershell
+winget install Ollama.Ollama
+ollama pull qwen2.5-coder:7b
+```
+
+Modelle mit Tool-Calling (z. B. Qwen2.5-Coder, Qwen3, Llama 3.1+) funktionieren am besten. Modelle
+ohne diese Fähigkeit nutzen automatisch ein Text-Tool-Protokoll als Fallback.
+
+### 2. dgkn Code installieren
+
+```powershell
+# Im entpackten Projektordner mit pyproject.toml ausführen
+pip install -e .
+```
+
+Die Abhängigkeiten (`textual`, `httpx`, `textual-image`, `pillow`) werden automatisch mitinstalliert.
+
+## Start
+
+```powershell
+dgkn                 # im aktuellen Ordner
+dgkn C:\pfad\projekt # in einem bestimmten Ordner
+dgkn -m qwen         # Modell per Teilname wählen
+dgkn --no-intro      # Matrix-Intro beim Start überspringen
+```
+
+Am besten in **Windows Terminal** (Truecolor, Unicode).
+
+## Bedienung
+
+| Eingabe | Wirkung |
+|---|---|
+| Text | Aufgabe an den Agenten |
+| `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/model` | Modell-Auswahlliste (`/model name` direkt) |
+| `/set temperature 0.7` · `/set num_ctx 32k` | Parameter ändern (dauerhaft gespeichert) |
+| `F1` oder Klick oben rechts | Durchsuchbares Befehlsmenü mit Beschreibungen |
+| `/effort high` | Gründlichkeit: `low` · `medium` · `high` · `max` (ohne Angabe = Auswahlliste) |
+| `/skills add <link>` | Skills installieren, z.B. `https://github.com/obra/superpowers` |
+| `/skill <name> [aufgabe]` | Einen Skill gezielt für eine Aufgabe nutzen |
+| `/resume` `/sessions` | Letzte Sitzung fortsetzen · gespeicherte Sitzungen anzeigen |
+| normale Sprache | z.B. „mach den skill x aus“, „setz effort auf high“ (`/nl aus` schaltet es ab) |
+| `/menu` `/params` `/models` `/think` `/yolo` `/cd` `/compact` `/clear` `/save` `/logo` `/help` | siehe `/help` |
+| `Esc` | Antwort/Aktion abbrechen |
+| `↑ / ↓` | Eingabeverlauf |
+| `Strg+C` 2× | Beenden |
+
+Schreiben, Bearbeiten und Shell fragen vorher mit Diff-Vorschau nach (`J` Ja, `A` immer, `N` Nein).
+`/yolo` schaltet die Nachfrage ab.
+
+## Kopfzeile und Intro
+
+Oben links sitzt ein Pferdeporträt mit cyanblauem Seitenlicht und pinker Mähne.
+In Terminals mit Grafikunterstützung erscheint es als Bild, in reinen Textterminals als Zeichengrafik.
+Rechts daneben stehen drei Zeilen mit
+Name, Version und Modell · Parameter, Thinking, Effort und Anzahl aktiver Skills · Kontext-Füllstand, Tokens,
+Tempo und Pfad. `/logo` zeigt das große Pferd.
+
+Beim Start entsteht der Schriftzug **dgkn Code** aus blauem Matrix-Regen. Das Intro dauert vier
+Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt es sich erneut abspielen.
+
+![Matrix-Intro mit dem dgkn Code-Schriftzug](docs/screenshots/intro.png)
+
+## Dashboard (F2 oder `/dash` ein/aus)
+
+Unter der Kopfzeile steht ein Mini-Dashboard:
+
+- **Links, System live:** GPU-Modell, VRAM-Belegung (lila = Ollama), Temperatur und Last, CPU-Modell mit Kernen und Threads, RAM-Belegung und RAM-Marke, Typ, Takt und Bestückung.
+- **Rechts, Kontext-Regler:** klicken, ziehen, Mausrad oder `←`/`→`. `−`/`+` gehen eine Stufe weiter, `AUTO` setzt die Empfehlung. Die Spur zeigt farbig, welche Kontextlänge komplett in die GPU passt (grün), teilweise auf die CPU wandert (gelb/orange) oder gar nicht passt (rot).
+- **Rechnung:** Bedarf = Modell + KV-Cache. Der KV-Cache pro Token wird aus der Modellarchitektur berechnet. Hybrid-Modelle wie Qwen3.5/Qwen3-Next und Sliding-Window-Modelle wie Gemma werden berücksichtigt, ebenso `OLLAMA_KV_CACHE_TYPE`.
+- **Selbst-Eichung:** Sobald Ollama ein Modell geladen hat, liest DGKN über `/api/ps` den echten Verbrauch und eicht damit die Basis und die VRAM-Reserve. Die Eichwerte liegen in `%USERPROFILE%\.dgkn\calib.json`.
+- **Auto-Kontext:** Beim Modellwechsel wird automatisch die empfohlene Kontextlänge gesetzt. Schiebst du den Regler von Hand, wird Auto abgeschaltet, `AUTO` schaltet es wieder an.
+
+`/model` zeigt alle erkannten Modelle mit Passt-Anzeige (z.B. „✓ 100% GPU @32k“ oder „⚠ 18% CPU @24k“) und
+Fähigkeiten (Tools/Think/Vision). `/usage` zeigt Tokens, Tempo, Hardware live und die geladenen Modelle mit GPU/CPU-Aufteilung.
+
+## Modellkontext (F3)
+
+Ein Klick auf den Kontextbalken oder `/kontext` öffnet die Aufteilung nach System, Projektregeln,
+Skills, Dateien, Tool-Ausgaben und Gespräch. Die Tokenzahlen sind Schätzungen. Wähle einen Eintrag,
+um den Text im Modellkontext zu lesen. Bei langen Shell-Ausgaben zeigt **Kürzung ansehen** eine
+Vorschau mit Anfang, Ende und erkannten Fehlerstellen. **Übernehmen** ersetzt nur diese Ausgabe.
+**Merken** bewahrt die ausgewählte Dateilesung oder Shell-Ausgabe wörtlich bei der nächsten
+Zusammenfassung. **Lösen** hebt die Markierung auf. Während einer Aufgabe ist die Ansicht schreibgeschützt.
+
+![Modellkontext mit Aufteilung und Tool-Ausgabe](docs/screenshots/context.png)
+
+## Aufgabenergebnis (F4)
+
+Nach einer Aufgabe öffnet ein Klick auf **Ergebnis** die tatsächlich geschriebenen Diffs und die
+aufgezeichneten Befehlsausgaben. **F4** oder `/ergebnis` öffnet den neuesten Bericht. Beim Fortsetzen
+einer Sitzung ist der letzte Bericht wieder verfügbar. Der Dateizähler erfasst Schreib- und Editierwerkzeuge.
+Ein erkannter Testlauf braucht für „bestanden“ Exitcode 0 und eine passende Erfolgsmeldung.
+Der Bericht unterscheidet gezielte Läufe vom pytest-Standardlauf und zeigt, wenn nach dem Test
+weitere Änderungen oder Shell-Befehle folgten. Das Kürzen des Modellkontexts erhält die Originalausgabe im Bericht.
+
+![Aufgabenergebnis mit Diffs und Testlauf](docs/screenshots/result.png)
+
+## Befehlsmenü (F1)
+
+**F1** oder ein Klick auf `☰ Menü` oben rechts öffnet ein durchsuchbares Dropdown mit allen Befehlen,
+nach Themen gruppiert und mit Beschreibung. Tippen filtert, Enter übernimmt: Befehle mit Argument landen
+im Eingabefeld (du ergänzt den Wert), Befehle ohne Argument laufen sofort. Ganz unten listet es alle **Skills** –
+dort schaltet **Enter** den markierten Skill an/aus (Menü bleibt offen). Auch über `/menu` erreichbar.
+
+In allen Ja/Nein-Dialogen (Bestätigung, Ordner-Vertrauen, Skill aktivieren/installieren) bestätigt **Enter** die
+vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Abbrechen“.
+
+![Durchsuchbares Befehlsmenü mit Gruppen und Beschreibungen](docs/screenshots/command-menu.png)
+
+## Befehle in normaler Sprache
+
+Du musst dir keine Slash-Befehle merken. DGKN erkennt eindeutige Steuersätze im Chat und führt sie als Befehl aus:
+
+- „such nach skills für pdf“ → `/skills find pdf`
+- „mach den skill superpowers aus“ → `/skills off superpowers`, „schalt skill pdf an“ → `/skills on pdf`
+- „setz effort auf high“, „arbeite gründlicher“ → `/effort …`
+- „wechsel zu modell qwen3“ → `/model qwen3`
+- „mach weiter wo du aufgehört hast“ → `/resume`, „zeig mir die befehle“ → `/menu`
+
+Erkannte Befehle werden angezeigt („🗣 verstanden als Befehl: …“). Heikles wie „neue sitzung“ wird nur
+vorbereitet und erst auf dein Enter ausgeführt. Echte Programmieraufgaben (z.B. „schreibe einen Skill-Manager“)
+bleiben Aufgaben für den Agenten. Abschalten: `/nl aus`.
+
+## Sitzungen fortsetzen
+
+DGKN speichert nach **jeder** Aufgabe den kompletten Verlauf pro Arbeitsordner unter
+`%USERPROFILE%\.dgkn\sessions\`. Beim nächsten Start im selben Ordner fragt DGKN, ob du fortsetzen willst –
+wie `claude --continue`. Der Agent hat dann wieder den vollen Kontext (inkl. der Zusammenfassung, falls der
+Kontext zwischendurch voll war) und macht genau dort weiter.
+
+- `/resume` setzt die gespeicherte Sitzung des Ordners fort, `/sessions` listet alle gespeicherten Sitzungen.
+- `/clear` beginnt neu und verwirft den gespeicherten Stand dieses Ordners.
+- Läuft der Kontext während der Arbeit voll, fasst DGKN automatisch zusammen (siehe unten) – und genau dieser
+  komprimierte Stand wird gespeichert. So geht beim Weitermachen nichts verloren.
+
+## Effort
+
+Lokale Modelle kennen kein echtes „Effort“ wie Claude. DGKN baut es aus dem, was geht:
+
+| Stufe | Thinking | Denk-Budget | Schritte | Arbeitsweise |
+|---|---|---|---|---|
+| `low` | aus | 1.500 | 20 | schnell, wenig prüfen |
+| `medium` | an | 6.000 | 40 | Standard |
+| `high` | an | 10.000 | 80 | Plan zuerst, gründlich lesen, jede Änderung testen |
+| `max` | an | 20.000 | 150 | Plan, Ursachenanalyse, Selbst-Review am Ende |
+
+- **Thinking:** Modelle wie Qwen3/DeepSeek-R1 kennen nur an/aus. gpt-oss kennt Stufen, dort setzt Effort die Stufe (`low`/`medium`/`high`) direkt.
+- **Denk-Budget:** Grübelt das Modell länger als erlaubt, bricht DGKN das Denken ab und fordert es auf zu handeln, ohne Thinking und mit dem Ende seiner Überlegung als Hinweis. Das Budget ist höchstens der halbe Kontext. Einzeln ändern: `/set think_budget 6000` (0 = aus).
+- **Arbeitsanweisungen:** `high` und `max` ergänzen den Systemprompt um Regeln (planen, verifizieren, nach 2 Fehlschlägen umdenken).
+- **Schleifen-Schutz** (immer aktiv): Ruft der Agent 3× dasselbe Tool mit denselben Argumenten auf, kommt derselbe Fehler zweimal oder schlagen 3 Aufrufe hintereinander fehl, bekommt er einen Hinweis zum Umdenken (ist ein Debugging-Skill installiert, wird er empfohlen). Nach 5 identischen Aufrufen hält DGKN an. Eine erfolgreiche Dateiänderung setzt den Zähler zurück, Tests dürfen also erneut laufen.
+- **Leere Antwort:** Denkt das Modell nur und sagt nichts, wird es einmal angestoßen.
+
+## Skills und Plugins
+
+Skills sind Anleitungen in Markdown (`SKILL.md`), z.B. für systematisches Debuggen, TDD oder Planen. Sie
+funktionieren mit **jedem** Modell, denn es ist nur Text. Format wie bei Claude Code, damit laufen Pakete wie
+[obra/superpowers](https://github.com/obra/superpowers) oder [anthropics/skills](https://github.com/anthropics/skills).
+
+```
+/skills add https://github.com/obra/superpowers               # ganzes Repo
+/skills add https://github.com/anthropics/skills/tree/main/skills/pdf   # einzelner Ordner
+/skills add obra/superpowers   ·   C:\pfad\zu\skills   ·   https://…/pack.zip   ·   Raw-Link auf SKILL.md
+/skills                       # Übersicht mit Status und Kontext-Kosten
+/skills off using-git-worktrees · /skills on alle · /skills remove superpowers · /skills update
+/skills show systematic-debugging
+/skill systematic-debugging der Login wirft einen 500er    # Skill gezielt für eine Aufgabe
+```
+
+**Skills starten immer aus.** Bei jedem Start ist kein Skill aktiv (kein Skill-Zähler in der Kopfzeile). Der Agent
+sieht in seiner Liste trotzdem alle installierten Skills und fragt bei einer passenden Aufgabe nach, ob er einen
+**aktivieren** darf (Dialog mit **Enter = Aktivieren & nutzen**). Einschalten gilt nur für die laufende Sitzung –
+beim nächsten Start ist wieder alles aus. Im **F1-Menü** lässt sich jeder Skill mit **Enter** direkt an/aus schalten.
+Wer den Zustand doch behalten will: `/skills autostart an`.
+
+So funktioniert es:
+
+- Im Systemprompt stehen Name und Beschreibung aller installierten Skills (mit Status `[active]`/`[ask to activate]`). Superpowers kostet so etwa 1.800 Tokens.
+- Passt ein Skill, lädt das Modell ihn selbst mit dem Tool `use_skill`. Dateien im Skill-Ordner darf es ohne Nachfrage **lesen**, aber nicht ändern.
+- Einstiegs-Skills (z.B. `using-superpowers`) kommen komplett in den Systemprompt, wie es Superpowers für fremde Agenten vorsieht. Dazu kommt eine Übersetzung der Claude-Code-Begriffe (Bash → `run_shell`, Skill → `use_skill`, TodoWrite → Checkliste, keine Subagenten).
+- Skills, die Subagenten brauchen, werden beim Installieren deaktiviert.
+- Plugin-Befehle (`commands/*.md`) werden zu eigenen Slash-Befehlen, `$ARGUMENTS` wird ersetzt.
+- Projekt-Skills: `.dgkn/skills/` oder `.claude/skills/` im Arbeitsordner (nur in vertrauten Ordnern).
+- Installation: Es wird nichts ausgeführt, nur Dateien kopiert (Schutz gegen `..`-Pfade und Symlinks, Größenlimits). Vorher zeigt ein Dialog alle Skills. Gespeichert wird unter `%USERPROFILE%\.dgkn\skills\<paket>\`, Status in `skills.json`.
+- Sicherheit: Skills sind Anweisungen an das Modell. Installiere nur aus Quellen, denen du vertraust. Deine Bestätigungen für Schreiben und Shell gelten weiter.
+
+### Der Agent sucht selbst Skills
+
+Fehlt dem Agenten Fachwissen (z.B. Excel, Word, ein Framework), sucht er selbst mit dem Tool `find_skills`:
+zuerst in deinen installierten, auch deaktivierten Skills, dann in der offiziellen Sammlung `anthropics/skills`
+(wird bevorzugt) und in GitHub-Repos mit den Topics `claude-skills`/`agent-skills`. Einen Fund schlägt er mit
+`install_skill` vor, oder DGKN bietet ihn automatisch an, wenn das Modell einen gefundenen Skill direkt laden will.
+
+- Installiert wird **immer erst nach deiner Bestätigung** im Installationsdialog, auch im YOLO-Modus. Dort steht die
+  Begründung des Agenten, und „Abbrechen“ ist vorausgewählt.
+- Lehnst du ab, macht der Agent ohne den Skill weiter.
+- Die GitHub-Suche ist ein Webzugriff und fragt wie `fetch_url` einmal pro Domain (`api.github.com`).
+- Selbst suchen: `/skills find excel`. Ausschalten: `/skills auto aus` (spart ≈250 Tokens).
+- Sterne sind kein Sicherheitsbeweis: Prüfe im Dialog, was installiert wird.
+
+Tipp bei kleinen Modellen und knappem Kontext: nur die Skills anlassen, die du wirklich brauchst (`/skills off …`).
+Nicht unterstützt: MCP-Server und Hooks aus Plugins.
+
+## Sicherheit
+
+**Ordner-Vertrauen:** Beim Start und bei `/cd` in einen neuen Ordner fragt DGKN, ob du dem Ordner vertraust
+(dauerhaft, nur diese Sitzung oder nein). Ohne Vertrauen läuft kein einziges Tool, und `DGKN.md` wird nicht geladen.
+Vertrauen gilt auch für Unterordner. Bei Benutzerordner, Laufwerkswurzel oder Systemordnern erscheint eine rote Warnung.
+
+![Bestätigungsdialog mit Diff-Vorschau vor einer Dateiänderung](docs/screenshots/permission.png)
+
+| Aktion | Normal | YOLO (`/yolo`) |
+|---|---|---|
+| Lesen/Suchen im Projektordner | frei | frei |
+| Lesen außerhalb des Ordners | fragt (auch „Ordner immer lesen“) | fragt |
+| Schreiben/Bearbeiten im Ordner | fragt mit Diff | frei |
+| Schreiben außerhalb des Ordners | ⛔ fragt immer | ⛔ fragt immer |
+| Geheimnisse (`.env`, Keys, `.ssh`, Credentials …) | ⛔ fragt immer | ⛔ fragt immer |
+| Normale Shell-Befehle | fragt | frei |
+| Riskante Befehle (`rm -rf`, `format`, `git push --force`, `iex`, Registry …) | ⛔ fragt immer | ⛔ fragt immer |
+| Webabruf | fragt (auch „immer für Domain“) | frei |
+| Webabruf auf lokale/private Adressen | ⛔ fragt immer | ⛔ fragt immer |
+
+⛔ = rote Warnung, „Nein“ ist vorausgewählt, und es gibt kein „Immer erlauben“.
+
+Außerdem gilt:
+
+- Geheimnis-Dateien tauchen nicht in Grep- und Glob-Ergebnissen auf. Glob-Muster mit `..` oder absoluten Pfaden werden abgelehnt.
+- Sitzungs-Freigaben werden bei `/cd` und `/clear` zurückgesetzt.
+- `/trust` zeigt den Vertrauensstatus, die Freigaben und den Pfad zum Audit-Log. `/trust remove` entzieht das Vertrauen.
+- Jede Aktion (Tool, Ablehnung, Sperre, Vertrauen, YOLO, eigene `!`-Befehle) wird in
+  `%USERPROFILE%\.dgkn\logs\audit-JJJJ-MM-TT.jsonl` protokolliert.
+- Grenzen: Ein bestätigter Shell-Befehl kann alles, was dein Windows-Benutzer darf. Die Liste riskanter Befehle
+  ist ein Warnsystem, keine Sandbox. Lies Befehle also vor dem Bestätigen.
+
+## Tools des Agenten
+
+`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `use_skill` (nur wenn Skills installiert sind)
+
+HTTPS-Abrufe nutzen den Windows-Zertifikatsspeicher, so klappen sie auch hinter Virenscannern, die HTTPS prüfen.
+
+Modelle mit Ollama-Fähigkeit `tools` nutzen natives Tool-Calling, alle anderen ein Text-Protokoll als Fallback.
+
+## Projekt-Anweisungen
+
+Liegt eine `DGKN.md` (oder `AGENTS.md`/`CLAUDE.md`) im Arbeitsordner, wird sie automatisch in den Systemprompt geladen.
+
+## Dateien
+
+- Einstellungen: `%USERPROFILE%\.dgkn\config.json`
+- Eingabeverlauf: `%USERPROFILE%\.dgkn\history.txt`
+- Sitzungen: `%USERPROFILE%\.dgkn\sessions\`
+- Skills: `%USERPROFILE%\.dgkn\skills\` · Status in `skills.json`
+- Audit-Log: `%USERPROFILE%\.dgkn\logs\audit-JJJJ-MM-TT.jsonl`
+
+Code in `dgkn_code/`:
+
+| Datei | Aufgabe |
+|---|---|
+| `app.py` | Textual-TUI, Dialoge, Befehle, Kopfzeile |
+| `agent.py` | Agenten-Schleife, Tool-Calls, Effort, Schleifen-Schutz |
+| `tools.py` | Werkzeuge: Dateien, Suche, Shell, Web |
+| `skills.py` | Skills & Plugin-Befehle installieren, finden, verwalten |
+| `dashboard.py` | System-Dashboard und Kontext-Regler |
+| `estimate.py` | VRAM/RAM-Rechner für Modell + KV-Cache |
+| `hw.py` | Hardware-Erkennung (GPU, CPU, RAM) |
+| `security.py` | Ordner-Vertrauen, Geheimnisse, riskante Befehle, Audit-Log |
+| `session.py` | Sitzungen speichern und fortsetzen |
+| `context_view.py` | Aufteilung und Kürzung des Modellkontexts |
+| `inspection.py` | Ansichten für Kontext (F3) und Ergebnis (F4) |
+| `report.py` | Aufgabenergebnis: Diffs, Befehle, Teststatus |
+| `intent.py` | Befehle in normaler Sprache |
+| `intro.py` | Matrix-Intro |
+| `banner.py` · `horse.png` · `theme.py` | Pferdeporträt, Logo, Farbsystem |
+| `ollama_client.py` · `config.py` | Ollama-API, Einstellungen |
+| `__main__.py` | Einstiegspunkt `python -m dgkn_code` (Kommando `dgkn`) |
+
+## Tests
+
+```powershell
+python -m pytest tests -q
+```
+
+## Lizenz
+
+Dieses Projekt steht unter der MIT-Lizenz. © DGKN@Labs.
+Den vollständigen Lizenztext findest du in der [LICENSE](LICENSE)-Datei.
