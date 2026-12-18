@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="151" height="24" viewBox="0 0 151 24" role="img" aria-label="Windows 10 / 11">
+<title>Windows 10 / 11</title>
+<rect width="151" height="24" rx="4" fill="#132336"/><path fill="#b1bcff" d="M28 0H147q4 0 4 4v16q0 4-4 4H28Z"/>
+<g transform="translate(7 5) scale(.7)" fill="none" stroke="#b1bcff" color="#b1bcff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M1 1h8v8H1zm10 0h8v8h-8zM1 11h8v8H1zm10 0h8v8h-8z"/></g>
+<g font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle"><text x="25" y="16" fill="#f3f8ff"></text><text x="89.5" y="16" fill="#091624">Windows 10 / 11</text></g></svg>

@@ -7,7 +7,9 @@
 <p align="center">
   <a href="dgkn_code/config.py"><img src="docs/badges/version.png" width="94" alt="Version 1.0.001"></a>
   <a href="#installation"><img src="docs/badges/python.png" width="112" alt="Python 3.10+"></a>
-  <a href="LICENSE"><img src="docs/badges/license.png" width="66" alt="MIT-Lizenz"></a>
+  <a href="LICENSE"><img src="docs/badges/license.png" width="66" alt="MIT-Lizenz"></a><br>
+  <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg" alt="Ollama"></a>
+  <a href="#installation"><img src="docs/readme/windows.svg" alt="Windows 10 / 11"></a>
 </p>
 
 <p align="center">
