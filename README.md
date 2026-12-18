@@ -1,6 +1,16 @@
 ![dgkn Code v1.0.001 – lokal mit Ollama für Windows 10/11 und Python 3.10+](docs/screenshots/header.png)
 
 <p align="center">
+  <a href="#start"><img src="docs/badges/brand.png" width="224" alt="dgkn@Labs Code"></a>
+</p>
+
+<p align="center">
+  <a href="dgkn_code/config.py"><img src="docs/badges/version.png" width="94" alt="Version 1.0.001"></a>
+  <a href="#installation"><img src="docs/badges/python.png" width="112" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="docs/badges/license.png" width="66" alt="MIT-Lizenz"></a>
+</p>
+
+<p align="center">
   <strong>Dein lokaler Coding-Agent fürs Terminal</strong><br>
   Beschreibe deine Aufgabe. dgkn Code durchsucht dein Projekt, zeigt dir die Änderungen als Diff und führt Tests aus.
 </p>
