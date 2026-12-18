@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Freebuff Desktop (lokale Projektdaten, nicht ins Repo)
+.freebuff/
