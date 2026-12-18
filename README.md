@@ -347,5 +347,14 @@ python -m pytest tests -q
 
 ## Lizenz
 
-Dieses Projekt steht unter der MIT-Lizenz. © DGKN@Labs.
-Den vollständigen Lizenztext findest du in der [LICENSE](LICENSE)-Datei.
+**dgkn Code** ist unter der [MIT-Lizenz](LICENSE) als Open Source freigegeben.
+Du darfst den Code verwenden, verändern und weitergeben, auch kommerziell.
+
+Wenn du die Software oder wesentliche Teile davon weitergibst, behalte den folgenden
+Copyright-Hinweis und den Erlaubnistext der MIT-Lizenz bei. Am einfachsten legst du
+die vollständige [Lizenzdatei](LICENSE) bei.
+
+> Copyright © 2026 dgkn (DGKN@Labs)
+
+Du kannst deiner eigenen Version einen anderen Namen geben. Bitte kennzeichne
+sie als eigenständige Variante, damit sie klar vom Original zu unterscheiden ist.
