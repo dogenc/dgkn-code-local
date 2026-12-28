@@ -27,6 +27,8 @@ die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellko
 oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprofile).
 Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
 
+Auch in dieser Version kannst du [Motorwerte passiv auswerten](#auto-lesen) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
+
 [Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
 
 ## Dashboard im Vergleich
@@ -56,6 +58,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
+- [Auto lesen](#auto-lesen)
+- [Fernseher und Elektronik](#fernseher-und-elektronik)
 - [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
 - [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
@@ -139,6 +143,129 @@ Projekts sind gesperrt. Der Inhalt eines Ordners wird nicht auf einzelne sensibl
 geprüft. Ein Wiederherstellen erfolgt über den Papierkorb des Betriebssystems.
 Die Freigaben dieser Werkzeuge gelten auch im YOLO-Modus. Separat ausgeführte
 Shell-Befehle haben eigene Regeln und können Dateien endgültig löschen.
+
+## Auto lesen
+
+DGKN Local kann ausgewählte Motorwerte aus einer Aufzeichnung oder aus einem
+bereits laufenden, passiven Datenstrom anzeigen. Das funktioniert auch ohne KI.
+Die lokale Auswertung orientiert sich am [DGKN OBD Command Center](https://github.com/dogenc/-DGKN-OBD-Command-Center)
+und unterstützt dessen CSV-Export mit Steuergerätekennung. Die beiden Projekte
+bleiben getrennt. Es wurden weder WPF-Code noch Datenbank oder Fehlerkatalog übernommen.
+
+**Sicherheitsgrenze** · DGKN sendet über diesen Konnektor keine Anfragen ans
+Fahrzeug. Es gibt keine freie Adresse, keine Rohbefehle, keine SRS-, Airbag-
+oder Gurtstrafferfunktion, keine Stellgliedtests, keine Codierung und kein
+Fehlerlöschen. Der lokale Agent hat bei aktiver OBD-Auswahl ausschließlich
+Zugriff auf die angezeigten Konnektoraktionen. Er kann weder Shell noch
+andere Gerätewerkzeuge verwenden. Die Freigabe gilt jeweils für einen Aufruf.
+
+### Ohne Fahrzeug ausprobieren
+
+Öffne DGKN im Ordner dieses Repositories und verwende die
+[synthetische Beispielmessung](docs/examples/motor.csv).
+
+```text
+/connect obd docs/examples/motor.csv
+/call summary
+/call metric {"pid":"0C"}
+/connect off
+```
+
+![Auswertung der Beispielmessung mit Drehzahl, Kühlmittel und Spannung](docs/screenshots/obd.png?v=1.3.0)
+
+`summary` zeigt letzten Wert, Minimum, Maximum, Änderung seit der ersten
+Messung und Anzahl pro Kanal. Eigene CSV-Dateien müssen im Projekt liegen,
+UTF-8 und die Kopfzeile `utc,pid,value,unit,ecu` verwenden. Dezimalpunkt,
+ISO-Zeitstempel mit Zeitzone, passende Einheit und Motorquelle `7E8` sind
+erforderlich. Dateien ohne ECU-Spalte werden abgelehnt. Ungültige Zeilen,
+unbekannte Kanäle und rückläufige Zeiten werden übersprungen.
+Maximal 24 MB und 500.000 Datenzeilen.
+
+### Passive Live-Werte
+
+Nur im Stand mit einem für das Fahrzeug geprüften, auf Empfang beschränkten
+Adapter nutzen. Prüfe anhand der Fahrzeugunterlagen, dass `7E8` tatsächlich
+die Motorantwort ist. Eine CAN-ID allein identifiziert das Steuergerät nicht
+zuverlässig. Das Programm kann den Betriebsmodus eines Adapters nicht prüfen.
+
+1. Schreibe „Auto auslesen“ und danach „OBD Quellen“ oder nutze
+   `/connect obd` und `/call sources`. Die Liste zeigt mögliche Schnittstellen.
+   Der Anschluss allein löst keine Abfrage aus.
+2. Wähle eine bereits eingerichtete Linux-SocketCAN-Schnittstelle mit
+   `/connect obd can0` oder einen seriellen Empfänger mit
+   `/connect obd serial-0123456789ab:38400`. Ersetze die Beispiel-ID durch
+   die angezeigte ID. Erlaubt sind 9600, 38400 (Standard), 57600 und 115200 Baud.
+3. „Motorwerte anzeigen“, „Drehzahl anzeigen“ oder „Motorcodes anzeigen“
+   werten jeweils vier Sekunden aus. `/connect off` beendet die Auswahl.
+
+Der Empfänger muss bereits Antworten liefern. Ein gewöhnlicher ELM327 im
+Ruhezustand wird nicht initialisiert oder aktiv abgefragt. Am seriellen Port
+erwartet DGKN zeilenweise ASCII-Hex mit Header und Längenbyte, etwa
+`7E8 04 41 0C 0C 80 00 00 00`. Das Öffnen eines Ports kann Hardware zurücksetzen.
+Niemals unbekannte Steuergeräte direkt an einen seriellen Port anschließen.
+
+| Kanal | PID | Kanal | PID |
+|---|---|---|---|
+| Motorlast | `04` | Kühlmittel | `05` |
+| Saugrohrdruck | `0B` | Drehzahl | `0C` |
+| Geschwindigkeit | `0D` | Ansaugluft | `0F` |
+| Luftmasse | `10` | ECU-Spannung | `42` |
+| Umgebungstemperatur | `46` | Motoröltemperatur | `5C` |
+
+`/call codes` zeigt ausschließlich empfangene Angaben zur Motorkontrollleuchte
+und vollständige einzelne Antwortframes mit P0- oder P2-Codes (gespeichert,
+ausstehend oder permanent). Mehrteilige Antworten, 29-Bit-IDs, VIN und
+Herstellerdiagnose sind ausgeschlossen. Fehlende Werte oder Codes erlauben
+keinen Rückschluss auf Fehlerfreiheit oder Fahrsicherheit. Keine Fahrzeugabnahme.
+Die Sperren gelten für den Konnektor und den aktiven Gerätemodus. Andere Programme,
+bereits laufende Jobs und eigenständige Hardware sind davon unabhängig.
+
+## Fernseher und Elektronik
+
+`/connect tv` und `/call list` zeigen freigegebene Home-Assistant-Mediaplayer
+sowie bereits autorisierte Android-TV-Geräte mit ADB-Transport an.
+DGKN sucht keine fremden Geräte im Netzwerk. Wähle genau ein Ziel aus der Liste.
+
+```text
+/connect tv media_player.wohnzimmer
+/call status
+/call volume_down
+/call pause
+/connect off
+```
+
+![Freigabe einer Wiedergabepause für den ausgewählten Fernseher](docs/screenshots/tv.png?v=1.3.0)
+
+Im Chat funktionieren auch „Fernseher verbinden“, „Fernseher anzeigen“,
+„Verbinde TV media_player.wohnzimmer“, „Fernseher leiser“ und „Fernseher Pause“.
+Weitere Aktionen sind `play`, `stop`, `next`, `previous`, `volume_up`, `on` und
+`off`. Mit `/connect tv adb-ID` (vollständige ID einsetzen) gibt es zusätzlich
+`up`, `down`, `left`, `right`, `ok`, `back`, `home` und `mute`. ADB meldet den
+Autorisierungsstatus. Einschalten funktioniert nur, wenn der Fernseher weiter
+erreichbar ist. Geräte und Integrationen unterstützen unterschiedliche Befehle.
+
+Für Home Assistant richte die [lokalen Zugangsdaten](#geräte-erkennen-und-steuern)
+ein und liste jede erlaubte Entität einzeln in `DGKN_HA_ENTITIES` auf.
+Gib nur ungefährliche Verbraucher frei. Keine sicherheitskritischen Geräte,
+Fahrzeugfunktionen oder Automationen mit unklaren Folgewirkungen anbinden.
+
+```text
+/connect electronics
+/call list
+/connect electronics sensor.temperatur
+/call status
+/connect electronics light.schreibtisch
+/call on
+/call off
+/connect off
+```
+
+Sensoren und Binärsensoren sind nur lesbar. Für Licht, Schalter, Lüfter und
+`input_boolean` stehen Status, Ein und Aus bereit. Für eigene programmierbare
+Boards wie ESP32 und Arduino gibt es separat [PlatformIO und den Hardware-Konnektor](#docker-ssh-datenbanken-browser-und-projektgeräte).
+Anhand ihrer Bezeichnung erkannte Fahrzeugadapter werden von der Boardliste
+ausgeschlossen. Generische USB-Brücken lassen sich nicht zuverlässig zuordnen.
+Prüfe das Ziel vor jeder Programmierung.
 
 ## USB und ESP live erkennen
 
@@ -942,6 +1069,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
 | `/ssh [BENUTZER@HOST:PORT]` | Interaktives SSH-Terminal öffnen, mit `exit` zurückkehren |
 | `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |
 | `/connect` · `/github` · `/gitlab` | Projektverbindungen prüfen und Daten abrufen |
@@ -1246,7 +1374,7 @@ müssen auch die verwendeten Integrationen lokal funktionieren.
 
 ```powershell
 $env:DGKN_HA_URL = "https://ha.example.org"
-$env:DGKN_HA_ENTITIES = "light.schreibtisch,sensor.temperatur"
+$env:DGKN_HA_ENTITIES = "light.schreibtisch,sensor.temperatur,media_player.wohnzimmer"
 $env:DGKN_HA_TOKEN = (Get-Credential -UserName "HomeAssistant" -Message "Token als Passwort eingeben").GetNetworkCredential().Password
 try { dgkn } finally { Remove-Item Env:DGKN_HA_TOKEN }
 ```
@@ -1337,6 +1465,8 @@ Code in `dgkn_code/`:
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
 | `links.py` · `services.py` · `sqlite_server.py` | Freigaben, Konnektoren und MCP |
 | `knowledge.py` · `routing.py` | Projektindex, Fehlernotizen und Modellwahl |
+| `obd.py` | Passive Motorwerte, begrenzte Fehlercodeanzeige und DGKN-CSV |
+| `electronics.py` | Android TV und freigegebene Home-Assistant-Entitäten |
 | `ssh_client.py` | SSH-Ziele prüfen, Terminal und Schlüsselanmeldung starten |
 | `vault.py` | Verbindungsprofile verschlüsseln und beim Öffnen prüfen |
 | `publish.py` | Bestätigte GitHub-Schreibaktionen |

@@ -140,6 +140,26 @@ def connection(text):
     t = re.sub(r"^(?:bitte |kannst du (?:bitte )?)", "", t, flags=re.I)
     t = re.sub(r" bitte$", "", t, flags=re.I)
     t = re.sub(r"^(?:ich )?(?:will|möchte|moechte|würde gerne) (?:gerne? )?", "", t, flags=re.I)
+    if re.fullmatch(r"(?:auto|obd|fahrzeug|motorsteuergerät) (?:lesen|auslesen|verbinden)|"
+                    r"verbinde (?:mein )?(?:auto|fahrzeug|obd)", t, re.I):
+        return Match("/connect obd", "passive Motorwerte · keine Fahrzeugbefehle")
+    if re.fullmatch(r"(?:fernseher|tv) verbinden", t, re.I):
+        return Match("/connect tv", "Fernseher auswählen")
+    if re.fullmatch(r"(?:elektronik|elektronische geräte) verbinden", t, re.I):
+        return Match("/connect electronics", "freigegebene Elektronik")
+    m = re.fullmatch(r"(?:verbinde |öffne )(obd|tv|fernseher|elektronik) ([\w.:-]+)", t, re.I)
+    if m:
+        service = {"fernseher": "tv", "elektronik": "electronics"}.get(m[1].lower(), m[1].lower())
+        return Match(f"/connect {service} {m[2]}", "Gerätequelle auswählen")
+    actions = {"obd quellen": ("obd", "sources"), "motorcodes anzeigen": ("obd", "codes"), "motorwerte anzeigen": ("obd", "summary"),
+               "drehzahl anzeigen": ("obd", 'metric {"pid":"0C"}'), "fernseher anzeigen": ("tv", "list"),
+               "fernseher lauter": ("tv", "volume_up"), "fernseher leiser": ("tv", "volume_down"),
+               "fernseher aus": ("tv", "off"), "fernseher an": ("tv", "on"),
+               "fernseher pause": ("tv", "pause"), "fernseher weiter": ("tv", "play"),
+               "elektronik anzeigen": ("electronics", "list")}
+    if t.lower() in actions:
+        service, action = actions[t.lower()]
+        return Match("/call " + action, "Geräteaktion mit Freigabe", service=service)
     if re.fullmatch(r"welche[rs]? (?:lokalen? )?(?:ki[- ])?modell(?:e)? (?:kann|können|unterstützt|unterstützen) "
                     r"(?:sich mit )?(?:das|github|gitlab|ssh|konnektoren|tool calling)(?: überhaupt)?(?: verbinden| nutzen| bedienen)?", t, re.I):
         return Match("/connect models", "lokale Modellfähigkeiten prüfen")

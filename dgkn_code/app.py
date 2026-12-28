@@ -78,6 +78,9 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/redo", "", "Zurückgenommene Dateiänderung wiederholen"),
     ]),
     ("Konnektoren", [
+        ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
+        ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
+        ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
         ("/ssh", "[BENUTZER@HOST:PORT]", "Interaktives SSH-Terminal öffnen"),
         ("/login", "github|gitlab", "Anmeldung über die offizielle Anbieter-CLI"),
         ("/vault", "list|save|open|delete [NAME]", "Verschlüsselte Projektprofile"),
@@ -1800,6 +1803,10 @@ class DGKNApp(App):
         if self.busy and text.split()[0].lower() not in ("/jobs", "/logs", "/stop"):
             self.notify("Der Agent arbeitet noch – Esc zum Stoppen.", severity="warning")
             return
+        if (self.ws.link and self.ws.link.service == "obd"
+                and re.search(r"airbag|\bsrs\b|gurtstraffer|rückhaltesystem", text, re.I)):
+            self.prompt.value = ""
+            return await self.error("Rückhaltesysteme sind im Fahrzeugmodus gesperrt.")
         if intent.has_secret(text):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
@@ -1812,6 +1819,8 @@ class DGKNApp(App):
         elif not self.ws.trusted:
             self.push_screen(TrustScreen(self.ws.cwd, on_startup=False), self._late_trust)
         elif text.startswith("!"):
+            if self.ws.link and self.ws.link.service == "obd":
+                return await self.error("Shell im OBD-Modus gesperrt.")
             await self._add(self._user_widget(text))
             self.run_bang(text[1:].strip())
         else:
@@ -1895,7 +1904,7 @@ class DGKNApp(App):
                 await self.info(f"Auto · {kind} → {selected}")
             if self.ws.link and not self.agent.connector_ready:
                 raise ValueError("Verbindung nur manuell verfügbar. /call, /connect models oder /connect off")
-            if handoff is None and self.auto_index:
+            if handoff is None and self.auto_index and not self.agent.device_session:
                 if self.cfg.get("_remote") or not terminal.local_host(self.cfg):
                     raise ValueError("Automatische Projektauszüge nur für lokale Modelle.")
                 snippets = await asyncio.to_thread(knowledge.find, self.ws.cwd, goal,
@@ -1918,7 +1927,7 @@ class DGKNApp(App):
             self.next_step = ""
             self.session_status = "running"
             await self.agent.run(text, self)
-            if self.auto_index and self.agent.report:
+            if self.auto_index and self.agent.report and not self.agent.device_session:
                 await asyncio.to_thread(knowledge.remember_report, self.ws.cwd, self.agent.report)
             self.session_status = "stopped" if self.agent.stopped else "ready"
         except asyncio.CancelledError:
@@ -2515,6 +2524,8 @@ class DGKNApp(App):
                 if check_ssh:
                     reasons.append("OpenSSH prüft die Schlüsselanmeldung mit dem Befehl true. "
                                    "Fingerabdruck vor dem Bestätigen direkt am Server vergleichen.")
+                elif link.service == "obd":
+                    reasons.append(services.obd.SAFETY)
                 elif link.provider:
                     reasons.append("Zugriff mit der Anbieter-CLI durch Abruf offener Issues prüfen.")
                 elif link.service:
@@ -2541,6 +2552,12 @@ class DGKNApp(App):
                 if not self.ws.trusted or root != self.ws.cwd:
                     raise ValueError("Projekt geändert.")
                 self.ws.link = link
+                if link.service == "obd":
+                    await self.info(services.obd.SAFETY)
+                if self.agent and link.service in ("obd", "tv", "electronics"):
+                    self.agent.refresh_system()
+                if link.service in ("obd", "tv", "electronics") and not link.target:
+                    await self.info("Quellen anzeigen mit /call " + ("sources" if link.service == "obd" else "list"))
                 await self.info(("Ausgewählt · " if link.service and not check_ssh else "Verbunden · ") + link.summary())
                 if not self.agent or not self.agent.connector_ready:
                     await self.info("Manuell mit /call. Der Agent braucht lokales Tool Calling · /connect models")
@@ -2563,6 +2580,10 @@ class DGKNApp(App):
         parts = line.split(maxsplit=2)
         cmd, args = parts[0].lower(), parts[1:]
         c = self.cfg
+        if self.ws.link and self.ws.link.service == "obd" and cmd not in (
+                "/exit", "/quit", "/q", "/connect", "/call", "/caps", "/help", "/menu",
+                "/vault", "/stop", "/dash", "/model", "/new", "/clear"):
+            return await self.error("Im OBD-Modus sind nur passive Abfragen und Sitzungsbefehle verfügbar.")
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
         elif cmd in ("/agents", "/index", "/find", "/learn", "/recall", "/auto", "/image"):

@@ -94,11 +94,20 @@ def _displays():
                str(item["CurrentBrightness"]) + "%", ["status", "brightness_30", "brightness_70"], instance)
 
 
+def vehicle_adapter(label):
+    return bool(re.search(r"OBD|ELM[- ]?327|STN(?:11|21|22)\d{2}|CANable|CANtact|SRS|Airbag|Gurtstraffer",
+                          str(label), re.I))
+
+
 def _serial():
     from serial.tools.list_ports import comports
     for port in comports():
-        yield (_key("serial", port.device + "|" + port.hwid), serial_label(port),
-               port.device, ["signals"], port.device)
+        label = serial_label(port)
+        vehicle = vehicle_adapter(label)
+        if vehicle:
+            label += " · Fahrzeugadapter möglich · /connect obd"
+        yield (_key("serial", port.device + "|" + port.hwid), label,
+               port.device, [] if vehicle else ["signals"], port.device)
 
 
 def _android():

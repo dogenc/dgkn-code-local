@@ -11,9 +11,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import config, connectors, devices, session, ssh_client, tools
+from . import config, connectors, devices, electronics, obd, session, ssh_client, tools
 
 CATALOG = {
+    "obd": {"sources": "{}", "summary": "{}", "metric": "pid", "codes": "{}"},
+    "tv": dict.fromkeys(["list", "status", *electronics.MEDIA, *electronics.REMOTE], "{}"),
+    "electronics": dict.fromkeys(["list", "status", "on", "off"], "{}"),
     "docker": {"containers": "{}", "logs": "container", "start": "container", "stop": "container",
                "restart": "container", "compose_status": "{}", "compose_up": "{}", "compose_stop": "{}"},
     "ssh": {"status": "{}", "disk": "{}", "services": "{}", "service": "unit", "restart": "unit"},
@@ -29,6 +32,15 @@ SECRETS = {"slack": ("DGKN_SLACK_TOKEN",), "discord": ("DGKN_DISCORD_TOKEN",),
            "jira": ("DGKN_JIRA_EMAIL", "DGKN_JIRA_TOKEN"), "postgres": ("DGKN_POSTGRES_DSN",),
            "mysql": ("DGKN_MYSQL_JSON",)}
 MUTATING = {"start", "stop", "restart", "compose_up", "compose_stop", "bind", "build", "upload", "fill", "click"}
+
+
+def selection(root, kind, target):
+    if kind == "obd":
+        return obd.catalog(root, target)
+    if kind in ("tv", "electronics"):
+        return electronics.catalog(kind, target)
+    validate_target(kind, target)
+    return CATALOG[kind].copy()
 
 
 def validate_target(kind, target):
@@ -51,6 +63,8 @@ def validate_target(kind, target):
 
 
 def validate_args(kind, action, args):
+    if action not in CATALOG[kind]:
+        raise ValueError("Aktion nicht freigegeben.")
     fields = CATALOG[kind][action]
     keys = [] if fields == "{}" else fields.split(", ")
     if set(args) - {k.rstrip("?") for k in keys} or any(k not in args for k in keys if not k.endswith("?")):
@@ -232,7 +246,7 @@ def bound_device(root):
 
 
 def hardware(root, action, args):
-    ports = {r[0]: r for r in devices._serial()}
+    ports = {r[0]: r for r in devices._serial() if not devices.vehicle_adapter(r[1])}
     folder = config.CONFIG_DIR / "boards"
     file = folder / (session._key(root) + ".json")
     if action == "boards":
@@ -261,6 +275,10 @@ async def invoke(link, action, args):
     kind, target = link.service, link.target
     validate_args(kind, action, args)
     try:
+        if kind == "obd":
+            return await asyncio.to_thread(obd.read, link.root, target, action, args)
+        if kind in ("tv", "electronics"):
+            return await asyncio.to_thread(electronics.invoke, kind, target, action, args)
         if kind == "docker":
             return await asyncio.to_thread(docker, link.root, action, args)
         if kind == "ssh":
