@@ -11,9 +11,11 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import config, connectors, devices, electronics, obd, session, ssh_client, tools
+from . import config, connectors, devices, electronics, obd, session, ssh_client, tools, wireless
 
 CATALOG = {
+    "ble": wireless.BLE,
+    "adb": dict.fromkeys(devices.ACTIONS, "{}"),
     "obd": {"sources": "{}", "summary": "{}", "metric": "pid", "codes": "{}"},
     "tv": dict.fromkeys(["list", "status", *electronics.MEDIA, *electronics.REMOTE], "{}"),
     "electronics": dict.fromkeys(["list", "status", "on", "off"], "{}"),
@@ -44,7 +46,12 @@ def selection(root, kind, target):
 
 
 def validate_target(kind, target):
-    if kind == "ssh":
+    if kind == "ble":
+        wireless.validate_ble(target)
+    elif kind == "adb":
+        if not re.fullmatch(r"adb-[a-f0-9]{12}", target):
+            raise ValueError("Autorisierte ADB-ID aus /adb list angeben.")
+    elif kind == "ssh":
         ssh_client.endpoint(target)
     elif kind == "browser":
         url = urlsplit(target)
@@ -275,6 +282,10 @@ async def invoke(link, action, args):
     kind, target = link.service, link.target
     validate_args(kind, action, args)
     try:
+        if kind == "ble":
+            return await asyncio.wait_for(wireless.bluetooth(target, action), 25)
+        if kind == "adb":
+            return await asyncio.to_thread(wireless.android_action, link.root, target, action)
         if kind == "obd":
             return await asyncio.to_thread(obd.read, link.root, target, action, args)
         if kind in ("tv", "electronics"):

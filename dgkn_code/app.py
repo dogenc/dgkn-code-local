@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault
+from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -78,6 +78,12 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/redo", "", "Zurückgenommene Dateiänderung wiederholen"),
     ]),
     ("Konnektoren", [
+        ("/radios", "", "WLAN, Bluetooth, ADB und fehlende Hardware prüfen"),
+        ("/wifi", "list|status|connect PROFIL", "Gespeichertes WLAN auswählen"),
+        ("/bluetooth", "scan", "Bluetooth-LE-Geräte anzeigen"),
+        ("/connect ble", "ADRESSE", "Bluetooth-LE-Sensor auswählen und prüfen"),
+        ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
+        ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
         ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
         ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
         ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
@@ -1811,7 +1817,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login", "/ssh"):
+        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2468,11 +2474,43 @@ class DGKNApp(App):
             raise failure
         await self.info("Anmeldung abgeschlossen. Verbindung separat freigeben mit /connect " + argument)
 
+    async def radio_command(self, root, command, argument):
+        op, target = wireless.validate(command, argument)
+        if command == "/radios":
+            board = services.bound_device(root)
+            profiles = self.cfg.get("device_profiles", {})
+            return await self.info(await asyncio.to_thread(wireless.check, root, board, profiles))
+        reasons = {
+            "/wifi": "WLAN-Profile anzeigen oder wechseln. Ein Wechsel kann bestehende Verbindungen unterbrechen.",
+            "/bluetooth": "Fünf Sekunden nach sichtbaren Bluetooth-LE-Geräten suchen. Nur eigene Geräte auswählen.",
+            "/adb": "Android-Debugging mit den Platform-Tools. Nur eigene Geräte koppeln. Die Kopplung bleibt gespeichert.",
+        }
+        decision = security.Decision(allowed=False, danger=True, reasons=[reasons[command]])
+        answer = await self.ask_permission("wireless", {}, "Funkverbindung · " + command,
+                                           f"{op} {target}".strip(), decision)
+        if answer != "yes" or not self.ws.trusted or self.ws.cwd != root:
+            return await self.info("Abgebrochen.")
+        if command == "/bluetooth":
+            result = await asyncio.wait_for(wireless.bluetooth(), 15)
+        elif command == "/wifi":
+            result = await asyncio.to_thread(wireless.wifi, root, op, target)
+        else:
+            pin = None
+            if op == "pair":
+                wireless.executable(root, "adb")
+                pin = await self.push_screen_wait(ProfileInput("ADB-Kopplungscode · sechs Ziffern", secret=True))
+                if not pin or not self.ws.trusted or self.ws.cwd != root:
+                    return await self.info("Kopplung abgebrochen.")
+            result = await asyncio.to_thread(wireless.adb, root, op, target, pin)
+        await self.info(result)
+
     @work(exclusive=True, group="agent")
     async def connection(self, argument, call=False, write=False, command="/connect"):
         self._set_busy(True, "Konnektor")
         try:
             root = self.ws.cwd
+            if command in wireless.USAGE:
+                return await self.radio_command(root, command, argument)
             if write:
                 await self.info(await publish.approve(self.ws, self, argument))
                 return
@@ -2524,6 +2562,8 @@ class DGKNApp(App):
                 if check_ssh:
                     reasons.append("OpenSSH prüft die Schlüsselanmeldung mit dem Befehl true. "
                                    "Fingerabdruck vor dem Bestätigen direkt am Server vergleichen.")
+                elif link.service == "ble":
+                    reasons.append("BLE-Verbindung kurz öffnen und lesbare Standardwerte prüfen. Keine Schreibbefehle.")
                 elif link.service == "obd":
                     reasons.append(services.obd.SAFETY)
                 elif link.provider:
@@ -2544,6 +2584,8 @@ class DGKNApp(App):
                 try:
                     if check_ssh:
                         self.ssh_foreground(root, link.target, check=True)
+                    if link.service == "ble":
+                        await self.info(await links.invoke(link, "status", {}))
                     await links.activate(link)
                 except ValueError:
                     if link.provider:
@@ -2554,7 +2596,7 @@ class DGKNApp(App):
                 self.ws.link = link
                 if link.service == "obd":
                     await self.info(services.obd.SAFETY)
-                if self.agent and link.service in ("obd", "tv", "electronics"):
+                if self.agent and self.agent.device_session:
                     self.agent.refresh_system()
                 if link.service in ("obd", "tv", "electronics") and not link.target:
                     await self.info("Quellen anzeigen mit /call " + ("sources" if link.service == "obd" else "list"))
@@ -2591,10 +2633,10 @@ class DGKNApp(App):
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
             arg = line[len(cmd):].strip()
             self.agent_worker = self.launch_agents(arg) if cmd == "/agents" else self.knowledge_command(cmd, arg)
-        elif cmd in ("/connect", "/call", "/vault", "/login", "/ssh", "/brief", "/github", "/gitlab"):
+        elif cmd in ("/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE, "/brief", "/github", "/gitlab"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
-            if cmd in ("/connect", "/call", "/vault", "/login", "/ssh"):
+            if cmd in ("/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE):
                 self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call", command=cmd)
             elif cmd == "/github" and args and args[0] in publish.ACTIONS:
                 self.agent_worker = self.connection(" ".join(args), write=True)

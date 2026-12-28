@@ -41,7 +41,11 @@ def _adb():
 
 
 def _targets(exe):
-    for line in _run(exe, "devices", "-l").splitlines():
+    yield from parse_targets(_run(exe, "devices", "-l"))
+
+
+def parse_targets(output):
+    for line in output.splitlines():
         parts = line.split()
         if len(parts) < 2 or line.startswith(("List of devices", "*")):
             continue

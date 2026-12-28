@@ -128,6 +128,8 @@ def match(text: str) -> Match | None:
 
 def has_secret(text):
     """Catch common credential pastes before history, UI echo or inference."""
+    if re.search(r"(?i)\b(?:adb|kopplungscode|pairing.code)\b.*\b[0-9]{6}\b", text):
+        return True
     return bool(re.search(
         r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|glpat-|xox[baprs]-)[\w-]{8,}"
         r"|(?:^|\s)[\w.-]+:[^\s@]+@[^\s]+|[a-z][\w+.-]*://[^/\s:@]+:[^/\s@]+@|\bBearer\s+[\w.-]{10,}"
@@ -140,6 +142,26 @@ def connection(text):
     t = re.sub(r"^(?:bitte |kannst du (?:bitte )?)", "", t, flags=re.I)
     t = re.sub(r" bitte$", "", t, flags=re.I)
     t = re.sub(r"^(?:ich )?(?:will|möchte|moechte|würde gerne) (?:gerne? )?", "", t, flags=re.I)
+    if re.fullmatch(r"(?:prüfe (?:meine )?hardware|hardware prüfen|welche hardware fehlt|funkdiagnose)", t, re.I):
+        return Match("/radios", "Adapter, Treiber und Hilfsprogramme prüfen")
+    if re.fullmatch(r"wlan[ -]status", t, re.I):
+        return Match("/wifi status", "Aktuelle WLAN-Verbindung prüfen")
+    if re.fullmatch(r"(?:wlan(?:-profile)? anzeigen|zeige? (?:mir )?(?:meine )?wlan-profile)", t, re.I):
+        return Match("/wifi list", "gespeicherte WLAN-Profile")
+    m = re.fullmatch(r"verbinde (?:mich )?(?:mit (?:dem )?)?wlan (.+)", t, re.I)
+    if m and m[1].lower() not in ("nicht", "nie"):
+        return Match("/wifi connect " + m[1], "gespeichertes WLAN-Profil aktivieren")
+    if re.fullmatch(r"(?:bluetooth(?:-geräte)? (?:suchen|anzeigen)|suche bluetooth-geräte)", t, re.I):
+        return Match("/bluetooth scan", "Bluetooth LE suchen")
+    m = re.fullmatch(r"verbinde (?:mich )?(?:mit )?(?:bluetooth|ble) ([a-f0-9:]{17})", t, re.I)
+    if m:
+        return Match("/connect ble " + m[1], "Bluetooth LE prüfen")
+    if re.fullmatch(r"adb(?:-geräte)? anzeigen", t, re.I):
+        return Match("/adb list", "ADB-Transporte prüfen")
+    m = re.fullmatch(r"(verbinde|kopple|koppel|trenne) (?:mich )?(?:per )?adb (?:mit )?([0-9.]+:[0-9]+)", t, re.I)
+    if m:
+        op = {"verbinde": "connect", "trenne": "disconnect"}.get(m[1].lower(), "pair")
+        return Match(f"/adb {op} {m[2]}", "ADB über das lokale Netz")
     if re.fullmatch(r"(?:auto|obd|fahrzeug|motorsteuergerät) (?:lesen|auslesen|verbinden)|"
                     r"verbinde (?:mein )?(?:auto|fahrzeug|obd)", t, re.I):
         return Match("/connect obd", "passive Motorwerte · keine Fahrzeugbefehle")

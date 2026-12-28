@@ -27,7 +27,7 @@ die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellko
 oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprofile).
 Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
 
-Auch in dieser Version kannst du [Motorwerte passiv auswerten](#auto-lesen) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
+Mit `/radios` prüfst du [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android). Du kannst [Motorwerte passiv auswerten](#auto-lesen) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
 
 [Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
 
@@ -58,6 +58,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
+- [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
 - [Auto lesen](#auto-lesen)
 - [Fernseher und Elektronik](#fernseher-und-elektronik)
 - [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
@@ -143,6 +144,101 @@ Projekts sind gesperrt. Der Inhalt eines Ordners wird nicht auf einzelne sensibl
 geprüft. Ein Wiederherstellen erfolgt über den Papierkorb des Betriebssystems.
 Die Freigaben dieser Werkzeuge gelten auch im YOLO-Modus. Separat ausgeführte
 Shell-Befehle haben eigene Regeln und können Dateien endgültig löschen.
+
+## WLAN, Bluetooth und Android
+
+Starte in einem vertrauten Projekt mit **„Welche Hardware fehlt?“** oder
+`/radios`. Die Prüfung funktioniert ohne Modell. Sie zeigt sichtbare WLAN-
+und Bluetooth-Adapter, serielle Ports, fehlende Projektboards und gespeicherte
+serielle Geräte sowie die Verfügbarkeit von ADB, SSH und PlatformIO.
+Windows meldet auch Geräte mit Fehlerstatus. Unter Linux prüft DGKN zusätzlich
+Funksperren über `rfkill`. „Nicht sichtbar“ kann auch an Treibern,
+Berechtigungen oder fehlender Hardwarefreigabe in einer VM liegen.
+
+| Chat | Direkter Befehl |
+|---|---|
+| „WLAN-Status“ | `/wifi status` |
+| „Zeige meine WLAN-Profile“ | `/wifi list` |
+| „Verbinde mich mit dem WLAN Werkstatt“ | `/wifi connect Werkstatt` |
+| „Bluetooth-Geräte suchen“ | `/bluetooth scan` |
+| „Verbinde Bluetooth AA:BB:CC:DD:EE:FF“ | `/connect ble AA:BB:CC:DD:EE:FF` |
+| „ADB-Geräte anzeigen“ | `/adb list` |
+| „Kopple ADB 192.168.1.20:37123“ | `/adb pair 192.168.1.20:37123` |
+| „Verbinde ADB 192.168.1.20:39451“ | `/adb connect 192.168.1.20:39451` |
+
+### WLAN wechseln
+
+Wähle den exakten Namen eines **gespeicherten WLAN-Profils**. Lege neue
+Netze und Passwörter in den Systemeinstellungen an. Windows nutzt `netsh`,
+Linux den NetworkManager mit `nmcli`. Unter Windows bestätigt der Befehl
+zunächst die Anforderung. Prüfe mit `/wifi status`, ob der Wechsel gelungen
+ist. Die Verbindung zu SSH, Home Assistant oder ADB kann dabei abbrechen.
+WLAN stellt die Netzwerkverbindung her. Für die Bedienung eines Geräts brauchst
+du zusätzlich dessen unterstützten Dienst und die passende Autorisierung.
+
+### Bluetooth Low Energy
+
+Aktiviere Bluetooth und gib dem Terminal bei Bedarf die Systemberechtigung.
+`/bluetooth scan` sucht nach deiner Freigabe fünf Sekunden nach sichtbaren
+BLE-Geräten. Wähle ausschließlich eigene Geräte. Adressen können sich ändern.
+
+```text
+/connect ble AA:BB:CC:DD:EE:FF
+/call status
+/call battery
+/call temperature
+/call humidity
+/connect off
+```
+
+Ersetze die Beispieladresse. Die Auswahl prüft die Verbindung und zeigt
+die lesbaren Standardwerte des Geräts. Jeder Aufruf öffnet kurz eine
+BLE-Verbindung und schließt sie danach. Akku, Temperatur und Luftfeuchte
+funktionieren nur bei entsprechender GATT-Unterstützung. Eine erforderliche
+Kopplung erledigst du im Betriebssystem. Der BLE-Konnektor bietet keine
+Schreibbefehle, keine proprietären Geräteprotokolle und kein Bluetooth-Audio.
+
+### Android per USB oder WLAN
+
+Installiere die [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)
+und füge `adb` zum PATH hinzu. Für USB ein Datenkabel verwenden,
+USB-Debugging aktivieren und am Gerät den eigenen Rechner bestätigen.
+Dann direkt mit `/adb list` fortfahren.
+
+Für WLAN-Debugging ab Android 11 müssen Rechner und Android-Gerät einander
+im lokalen Netz erreichen. Verwende die tatsächlich angezeigten Adressen
+und Ports deines Geräts. DGKN akzeptiert für ADB private IPv4-Adressen
+und IPv4-Link-Local-Adressen mit einem expliziten Port.
+
+1. In den Entwickleroptionen „Debugging über WLAN“ aktivieren und
+   „Gerät mit Kopplungscode koppeln“ öffnen.
+2. `/adb pair 192.168.1.20:37123` mit dem **Kopplungsport** eingeben.
+   Den sechsstelligen Code ausschließlich im maskierten Dialog eingeben.
+   DGKN leitet ihn über die Standardeingabe an ADB weiter.
+3. `/adb connect 192.168.1.20:39451` mit dem **Debugging-Port** der
+   Übersichtsseite ausführen. DGKN prüft den Autorisierungsstatus.
+4. `/adb list` zeigt erkannte Geräte und für autorisierte Transporte
+   einen passenden Auswahlbefehl. Beispiel mit einer fiktiven ID:
+
+```text
+/connect adb adb-0123456789ab
+/call battery
+/call version
+/call volume_down
+/connect off
+/adb disconnect 192.168.1.20:39451
+```
+
+Auch `home`, `back` und `volume_up` stehen zur Verfügung. Beim Wechsel der
+Transport-ID erneut auswählen. `/connect off` beendet die Auswahl in DGKN,
+`/adb disconnect` trennt das konkrete Netzwerkziel. Entferne bei Bedarf
+zusätzlich die Kopplung in Android und deaktiviere Debugging.
+
+Die Funkbefehle laufen lokal mit Freigabe und werden im DGKN-Eingabeverlauf
+ausgelassen. Gerätekennungen und Profile können im Terminal sichtbar sein.
+Bei ausgewähltem BLE- oder ADB-Ziel kann das Modell nur die angebotenen
+Konnektoraktionen nach Freigabe verwenden. Im OBD-Modus sind die separaten
+Funkbefehle gesperrt. Die Fahrzeugdiagnose bleibt passiv.
 
 ## Auto lesen
 
@@ -355,7 +451,7 @@ cd dgkn-code-local
 python -m pip install -e .
 ```
 
-Die Abhängigkeiten (`cryptography`, `mcp`, `textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
+Die Abhängigkeiten (`bleak`, `cryptography`, `mcp`, `textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
 
 ### Bestehende Installation aktualisieren
 
@@ -1067,6 +1163,8 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
+| `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
 | `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
 | `/ssh [BENUTZER@HOST:PORT]` | Interaktives SSH-Terminal öffnen, mit `exit` zurückkehren |
 | `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |
@@ -1459,6 +1557,7 @@ Code in `dgkn_code/`:
 | `app.py` | Textual-TUI, Dialoge, Befehle, Kopfzeile |
 | `maintenance.py` | WinGet und Papierkorb |
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
+| `wireless.py` | Funkdiagnose, WLAN-Profile, Bluetooth LE und ADB |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
 | `links.py` · `services.py` · `sqlite_server.py` | Freigaben, Konnektoren und MCP |

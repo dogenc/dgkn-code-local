@@ -284,7 +284,7 @@ class Agent:
 
     @property
     def device_session(self):
-        return self.ws.link is not None and self.ws.link.service in ("obd", "tv", "electronics")
+        return self.ws.link is not None and self.ws.link.service in ("obd", "tv", "electronics", "ble", "adb")
 
     def tool_schemas(self) -> list[dict]:
         if self.device_session:
