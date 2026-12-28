@@ -28,7 +28,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, drafts, estimate, hw, intent, jobs, security, session, skills, terminal, tools
+from . import config, connectors, drafts, estimate, hw, intent, jobs, security, session, skills, terminal, tools
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -74,6 +74,12 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/checkpoints", "", "Letzte Dateiänderungen dieser Sitzung anzeigen"),
         ("/undo", "", "Letzte Dateiänderung nach Vorschau zurücknehmen"),
         ("/redo", "", "Zurückgenommene Dateiänderung wiederholen"),
+    ]),
+    ("Konnektoren", [
+        ("/connect", "", "Git-origin und installierte CLIs ohne Netzwerk prüfen"),
+        ("/github", "<me|issues|issue NR|prs|pr NR|files NR|runs>", "GitHub über gh lesen"),
+        ("/gitlab", "<me|issues|issue NR|mrs|mr NR|pipelines>", "GitLab über glab lesen"),
+        ("/brief", "<Job-ID> [Ziel]", "Job nach Vorschau lokal im Team ohne Werkzeuge analysieren"),
     ]),
     ("Terminal & Git", [
         ("/map", "[Filter]", "Projektdateien und Symbole mit Zeilennummern suchen"),
@@ -1958,7 +1964,12 @@ class DGKNApp(App):
                 diff = tools.make_diff(left.candidate.decode("utf-8-sig"), right.candidate.decode("utf-8-sig"),
                                        left.name)
                 return await self.info(f"#{left_id} → #{right_id}\n" + (diff or "Identische Entwürfe."))
-            if cmd == "/patch":
+            if cmd in connectors.PROVIDERS:
+                provider = connectors.PROVIDERS[cmd]
+                action, number = connectors.parse_action(provider, argument)
+                job = pool.start(f"{cmd} {argument}", lambda j: connectors.fetch(
+                    j, root, provider, action, number))
+            elif cmd == "/patch":
                 names, goal = drafts.patch_args(argument)
                 job = pool.start(f"{cmd} {argument}", lambda j: drafts.patch(j, root, cfg, names, goal))
             elif cmd == "/bundle":
@@ -2019,6 +2030,34 @@ class DGKNApp(App):
             self.last_goal = f"{change} · {label}"[:180]
             self.save_state()
         await self._add(ResultLine(report))
+
+    @work(exclusive=True, group="agent")
+    async def brief_job(self, key, goal):
+        self._set_busy(True, "Prüft Übergabe")
+        try:
+            pool, root, cfg = self.job_pool, self.ws.cwd, dict(self.cfg)
+            source = pool.get(key)
+            if source in pool.active or not source.output or source.state in ("Fehler", "gestoppt"):
+                raise ValueError("Abgeschlossenen Job mit Ausgabe wählen. Siehe /jobs.")
+            goal = goal or "Fasse das Anliegen zusammen. Nenne offene Fragen, nächste Schritte und passende Tests."
+            excerpt = tools.truncate(source.output, min(12000, cfg["num_ctx"]))
+            model = cfg.get("model") or "lokales Modell"
+            decision = security.Decision(allowed=False, danger=True, reasons=[
+                "Lokale Teamanalyse ohne Werkzeugzugriff. Ausgabe auf Geheimnisse prüfen."])
+            answer = await self.ask_permission("handoff", {}, f"Job #{source.number} → {model}",
+                                               goal + "\n\n" + excerpt, decision)
+            if answer != "yes":
+                return await self.info("Teamanalyse abgebrochen.")
+            if root != self.ws.cwd or not self.ws.trusted or pool.get(key) is not source:
+                raise ValueError("Projekt oder Job hat sich geändert.")
+            job = pool.start(f"/brief {key} {goal}", lambda j: jobs.team(
+                j, root, cfg, goal, diff=excerpt), preserve={source.number})
+            job.task.add_done_callback(lambda _: self.job_finished(job))
+            await self.info(f"{job.summary()} · /logs {job.number}")
+        except (ValueError, OSError) as exc:
+            await self.error(str(exc))
+        finally:
+            self._set_busy(False)
 
     @work(exclusive=True, group="agent")
     async def repair_run(self, key, hint):
@@ -2155,6 +2194,20 @@ class DGKNApp(App):
         c = self.cfg
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
+        elif cmd in ("/connect", "/brief", "/github", "/gitlab"):
+            if not self.ws.trusted or self.busy:
+                return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
+            if cmd == "/connect":
+                await self.info(await connectors.status(self.ws.cwd))
+            elif cmd == "/brief":
+                if not args:
+                    return await self.error("/brief Job-ID [Ziel]")
+                self.agent_worker = self.brief_job(args[0], args[1] if len(args) > 1 else "")
+            elif not args:
+                provider = connectors.PROVIDERS[cmd]
+                await self.info(f"{provider.login} im separaten Terminal · {cmd} " + " | ".join(provider.actions))
+            else:
+                await self.job_command(cmd, line[len(cmd):].strip())
         elif cmd == "/handoff":
             if self.busy or not self.ws.trusted or not self.agent:
                 return await self.error("Vertrauter Ordner und verfügbarer Hauptagent erforderlich.")

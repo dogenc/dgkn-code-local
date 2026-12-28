@@ -46,6 +46,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
 - [Start](#start)
+- [GitHub und GitLab verbinden](#github-und-gitlab-verbinden)
 - [Agententeam, Jobs und Checkpoints](#agententeam-jobs-und-checkpoints)
 - [Terminal und Pipelines](#terminal-und-pipelines)
 - [Bedienung](#bedienung)
@@ -67,6 +68,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[GitHub und GitLab](#github-und-gitlab-verbinden)** direkt im Terminal lesen und ausgewählte Issues mit dem lokalen Team analysieren.
 - **[Änderungen über mehrere Dateien](#änderungen-über-mehrere-dateien)** gemeinsam planen, testen und zurücknehmen.
 - **[Variantenvergleich](#drei-lösungswege-im-vergleich)** mit drei KI-Entwürfen, Testläufen gegen das Original und Fehleranalyse.
 - **[Entwürfe](#entwürfe-testen-und-übernehmen)** vergleichen, vom Team prüfen lassen und in einer Projektkopie testen.
@@ -74,7 +76,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - **[Dateiänderungen rückgängig machen](#änderungen-rückgängig-machen)** mit Vorschau, Konfliktprüfung und Redo.
 - **[Terminal und Pipelines](#terminal-und-pipelines)** für Fehlerdiagnosen, Projektübersichten, Git-Reviews und JSON-Ausgabe.
 - **[Geräte erkennen und steuern](#geräte-erkennen-und-steuern)** mit Änderungsvergleich und Freigabe pro Aktion.
-- **100 % lokal:** läuft mit Ollama-Modellen auf deinem Rechner, auch ohne Internet.
+- **Lokale KI** mit Ollama auf deinem Rechner. Für externe Konnektoren und Webabfragen brauchst du eine Internetverbindung.
 - **Echte Werkzeuge:** Dateien lesen, schreiben und editieren, `glob`/`grep`, PowerShell-Befehle,
   Webseiten abrufen – mit Diff-Vorschau vor jeder Änderung.
 - **Prüft sich selbst:** Syntax-Check nach jeder Änderung, Testläufe, Ergebnisbericht mit echten Diffs
@@ -218,6 +220,65 @@ dgkn --no-intro      # Matrix-Intro beim Start überspringen
 ```
 
 Am besten in **Windows Terminal** (Truecolor, Unicode).
+
+## GitHub und GitLab verbinden
+
+Die interaktive CLI kann über [GitHub CLI](https://cli.github.com/) oder
+[GitLab CLI](https://gitlab.com/gitlab-org/cli) Projektdaten lesen. Installiere nur
+die benötigte CLI und melde dich einmal in einem separaten Terminal an.
+Wenn du bereits angemeldet bist, überspringe diesen Schritt.
+
+```powershell
+gh auth login --hostname github.com
+glab auth login --hostname gitlab.com
+```
+
+Starte `dgkn` im vertrauten Git-Projekt. `/connect` zeigt das erkannte Projekt
+und prüft lokal, ob `gh` und `glab` verfügbar sind. Der Kontotest `/github me`
+oder `/gitlab me` fragt den Benutzernamen online ab. Die Anmeldung verwaltet die
+jeweilige CLI. Gib keine Tokens oder Passwörter in den DGKN-Chat ein.
+
+| GitHub | GitLab | Inhalt |
+|---|---|---|
+| `/github issues` | `/gitlab issues` | Offene Issues |
+| `/github issue 42` | `/gitlab issue 42` | Titel, Status und Beschreibung |
+| `/github prs` | `/gitlab mrs` | Offene Pull Requests oder Merge Requests |
+| `/github pr 7` | `/gitlab mr 7` | Beschreibung, Quell- und Zielbranch |
+| `/github files 7` | – | Betroffene Dateien mit Anzahl hinzugefügter und entfernter Zeilen |
+| `/github runs` | `/gitlab pipelines` | Letzte CI-Läufe mit Status |
+
+Jeder Abruf läuft als Hintergrundjob. Mit `F5` oder `/logs ID` liest du das Ergebnis.
+Die Listen zeigen einen Ausschnitt der ersten Seite mit bis zu 15 Einträgen, bei
+Dateien bis zu 30 und bei CI-Läufen bis zu 10. Das Zeitlimit beträgt 30 Sekunden,
+die maximale API-Antwortgröße 2 MiB. Lange Beschreibungen werden gekürzt.
+
+### Vom Issue zum lokalen Arbeitsplan
+
+```text
+/github issue 42
+/logs 1
+/brief 1 Welche Akzeptanzkriterien und Regressionstests ergeben sich daraus?
+/logs 2
+```
+
+Ersetze die Jobnummern durch die Werte aus `/jobs`. Warte den jeweiligen Job ab.
+`/brief` zeigt dir den ausgewählten Auszug. Erst `J` übergibt ihn an die drei
+lokalen Analyse-Rollen ohne Werkzeuge. `Enter` bricht auch bei YOLO ab.
+Du kannst dafür jeden erfolgreich abgeschlossenen Job mit Ausgabe nutzen.
+Das Team erhält den Auszug und deinen Auftrag. Es liest dabei keine weiteren
+Projektdateien. Für eine anschließende Umsetzung kannst du die Einschätzung per
+`/handoff 2 Prüfe den Plan am aktuellen Code und ergänze die Tests.` an den
+Hauptagenten weitergeben. Prüfe die Vorschau, da dieser Werkzeuge nutzen kann.
+
+**Projektgrenze und Datenschutz.** Die Konnektoren unterstützen github.com und
+gitlab.com. Sie verwenden ausschließlich die im Projekt hinterlegte, eindeutige
+`origin`-URL mit HTTPS oder Git-SSH. Andere Hosts, eingebettete Zugangsdaten und
+freie API-Pfade werden abgelehnt. Die Konnektoren nutzen feste GET-Abfragen.
+Sie senden keine Chatnachrichten oder Arbeitsdateien an den Anbieter und führen
+keine Pushes oder Kommentare aus. Der Anbieter erhält die angeforderte Ressource
+und die Anmeldung der jeweiligen CLI. Abgerufene Texte können vertrauliche oder
+irreführende Inhalte enthalten. Sie bleiben zunächst im Jobprotokoll der Sitzung.
+Eine bestätigte Übergabe per `/handoff` wird Teil des gespeicherten Gesprächs.
 
 ## Agententeam, Jobs und Checkpoints
 
@@ -529,6 +590,8 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/connect` · `/github` · `/gitlab` | Projektverbindungen prüfen und Daten abrufen |
+| `/brief ID [Ziel]` | Jobauszug mit dem lokalen Team analysieren |
 | `/ports [on/off]` | Lokale USB- und COM-Erkennung |
 | `/caps` | Fähigkeiten und Sperrgründe des aktiven Modells |
 | `/device` · `/watch` | Gerätenamen und Regeln verwalten |
@@ -917,6 +980,7 @@ Code in `dgkn_code/`:
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
+| `connectors.py` | Lesender GitHub- und GitLab-Zugriff über die Anbieter-CLIs |
 | `drafts.py` | Entwürfe, Prüfung und temporäre Projektkopien |
 | `jobs.py` · `job_view.py` | Hintergrundprozesse und Live-Logs |
 | `terminal.py` | Einmalbefehle, Logdiagnose und JSON-Ausgabe |
