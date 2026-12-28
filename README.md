@@ -148,9 +148,7 @@ Shell-Befehle haben eigene Regeln und können Dateien endgültig löschen.
 
 DGKN Local kann ausgewählte Motorwerte aus einer Aufzeichnung oder aus einem
 bereits laufenden, passiven Datenstrom anzeigen. Das funktioniert auch ohne KI.
-Die lokale Auswertung orientiert sich am [DGKN OBD Command Center](https://github.com/dogenc/-DGKN-OBD-Command-Center)
-und unterstützt dessen CSV-Export mit Steuergerätekennung. Die beiden Projekte
-bleiben getrennt. Es wurden weder WPF-Code noch Datenbank oder Fehlerkatalog übernommen.
+Die lokale Auswertung unterstützt CSV-Dateien mit eindeutiger Steuergerätekennung.
 
 **Sicherheitsgrenze** · DGKN sendet über diesen Konnektor keine Anfragen ans
 Fahrzeug. Es gibt keine freie Adresse, keine Rohbefehle, keine SRS-, Airbag-
