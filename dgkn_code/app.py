@@ -28,7 +28,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, estimate, hw, intent, jobs, security, session, skills, terminal, tools
+from . import config, drafts, estimate, hw, intent, jobs, security, session, skills, terminal, tools
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -52,6 +52,11 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/nl", "[an|aus]", "Befehle in normaler Sprache erkennen (z.B. „mach skill x aus“)"),
     ]),
     ("Agententeam & Jobs", [
+        ("/draft", "<Datei> <Ziel>", "Änderung als Entwurf mit Diff vorbereiten"),
+        ("/refine", "<ID> <Ziel>", "Neue Variante eines Entwurfs erstellen"),
+        ("/audit", "<ID> [Fokus]", "Agententeam prüft den Entwurfs-Diff"),
+        ("/try", "<ID> <Befehl>", "Eigenen Befehl in temporärer Projektkopie testen"),
+        ("/apply", "<ID>", "Entwurf nach Diff-Freigabe übernehmen"),
         ("/team", "<Ziel>", "Projektübersicht parallel aus drei Perspektiven analysieren"),
         ("/team-review", "<Ziel>", "Drei Reviews des vorgemerkten Git-Diffs"),
         ("/bg", "<Befehl>", "Eigenen Shell-Befehl sofort im Hintergrund ausführen"),
@@ -1887,11 +1892,24 @@ class DGKNApp(App):
             if not argument:
                 return await self.error(f"{cmd} benötigt einen Befehl oder ein Ziel.")
             root = self.ws.cwd
-            if cmd == "/bg":
+            cfg = dict(self.cfg)
+            if cmd in ("/draft", "/refine", "/audit"):
+                match = re.fullmatch(r'(?:"([^"]+)"|(\S+))(?:\s+(.+))?', argument, re.S)
+                if not match or (cmd != "/audit" and not match[3]):
+                    raise ValueError(f"{cmd} {'Datei' if cmd == '/draft' else 'ID'} Ziel")
+                key, goal = match[1] or match[2], match[3]
+                previous = None if cmd == "/draft" else pool.proposal(key)
+                if cmd == "/audit":
+                    job = pool.start(f"{cmd} {argument}", lambda j: jobs.team(
+                        j, root, cfg, goal or "Prüft diesen Änderungsvorschlag.", diff=previous.diff))
+                else:
+                    name = previous.name if previous else key
+                    job = pool.start(f"{cmd} {argument}", lambda j: drafts.generate(
+                        j, root, cfg, name, goal, previous))
+            elif cmd == "/bg":
                 job = pool.start(argument, lambda j: jobs.shell(j, root, argument))
                 security.audit("background_shell", cwd=str(root), job=job.number, command=argument)
             else:
-                cfg = dict(self.cfg)
                 job = pool.start(f"{cmd} {argument}", lambda j: jobs.team(
                     j, root, cfg, argument, staged=cmd == "/team-review"))
             job.task.add_done_callback(lambda _: self.job_finished(job))
@@ -1902,6 +1920,50 @@ class DGKNApp(App):
     def job_finished(self, job):
         if self.is_running and job.number in self.job_pool.items:
             self.notify(f"Job #{job.number} · {job.state} · /logs {job.number}")
+
+    def file_changed(self, path, label, change):
+        if self.agent:
+            self.agent._seen.pop(str(path), None)
+            self.agent.messages.append({"role": "user", "content":
+                f"[DGKN] {change} · {label}. Re-read the file before editing. Previous tests are stale."})
+            self.agent.report = None
+            self.save_state()
+
+    @work(exclusive=True, group="agent")
+    async def confirm_draft(self, number, command):
+        self._set_busy(True, "Prüft Entwurf")
+        try:
+            pool, root = self.job_pool, self.ws.cwd
+            draft = pool.proposal(number)
+            draft.verify(root)
+            decision = security.Decision(allowed=False, danger=True)
+            title = f"Entwurf #{number} · {draft.name}"
+            if command:
+                decision.reasons.append("Temporäre Kopie, keine Sandbox! Der Befehl hat deine Benutzerrechte.")
+                answer = await self.ask_permission("run_shell", {}, "Testlauf · " + title,
+                                                   command + "\n\n" + draft.diff, decision)
+            else:
+                answer = await self.ask_permission("edit_file", {"path": draft.name},
+                                                   "Übernehmen · " + title, draft.diff, decision)
+            if answer != "yes":
+                return await self.info("Abgebrochen. Entwurf bleibt erhalten.")
+            if root != self.ws.cwd or not self.ws.trusted or pool.proposal(number) is not draft:
+                raise ValueError("Projekt oder Entwurf hat sich geändert.")
+            if command:
+                job = pool.start(f"/try {number} {command}", lambda j: jobs.trial(j, root, draft, command))
+                job.task.add_done_callback(lambda _: self.job_finished(job))
+                security.audit("draft_trial", cwd=str(root), job=job.number, command=command)
+                await self.info(f"{job.summary()} · /logs {job.number}")
+            else:
+                draft.apply(self.ws)
+                pool.get(number).state = "übernommen"
+                security.audit("draft_apply", path=draft.name, cwd=str(root))
+                self.file_changed(root / draft.name, draft.name, "Entwurf übernommen")
+                await self.info(f"{title} übernommen · /undo zum Zurücknehmen.")
+        except (ValueError, OSError) as exc:
+            await self.error(str(exc))
+        finally:
+            self._set_busy(False)
 
     @work(exclusive=True, group="agent")
     async def restore_checkpoint(self, redo: bool):
@@ -1923,12 +1985,7 @@ class DGKNApp(App):
                 return await self.info("Checkpoint unverändert.")
             stack.apply(self.ws.cwd, redo, item)
             security.audit("redo" if redo else "undo", path=label, cwd=str(self.ws.cwd))
-            if self.agent:
-                self.agent._seen.pop(str(item.path), None)
-                self.agent.messages.append({"role": "user", "content":
-                    f"[DGKN] {change} · {label}. Re-read the file before editing. Previous tests are stale."})
-                self.agent.report = None
-                self.save_state()
+            self.file_changed(item.path, label, change)
             await self.info(f"{change} · {label}. Frühere Testergebnisse sind nicht mehr aktuell.")
         except (ValueError, OSError) as exc:
             await self.error(str(exc))
@@ -1953,7 +2010,14 @@ class DGKNApp(App):
             if not job.output or job in self.job_pool.active:
                 return await self.error("Erst die Jobausgabe abwarten. Siehe /jobs.")
             self.agent_worker = self.run_agent(args[1], handoff=job)
-        elif cmd in ("/team", "/team-review", "/bg", "/jobs", "/logs", "/stop"):
+        elif cmd in ("/apply", "/try"):
+            if self.busy or not self.ws.trusted:
+                return await self.error("Nur in einem vertrauten Ordner ohne aktive Hauptaufgabe möglich.")
+            if len(args) != (2 if cmd == "/try" else 1):
+                return await self.error("/apply ID oder /try ID Befehl")
+            self.agent_worker = self.confirm_draft(args[0], args[1] if cmd == "/try" else None)
+        elif cmd in ("/team", "/team-review", "/bg", "/jobs", "/logs", "/stop",
+                     "/draft", "/refine", "/audit"):
             if not self.ws.trusted:
                 return await self.error("Arbeitsordner nicht vertraut.")
             await self.job_command(cmd, line[len(cmd):].strip())

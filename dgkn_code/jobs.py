@@ -6,9 +6,11 @@ import codecs
 from dataclasses import dataclass
 import os
 import signal
+import tempfile
 import time
+from pathlib import Path
 
-from . import terminal, tools
+from . import drafts, terminal, tools
 
 
 @dataclass
@@ -21,6 +23,7 @@ class Job:
     task: asyncio.Task | None = None
     finished: float | None = None
     clipped: bool = False
+    draft: drafts.Draft | None = None
 
     def append(self, text):
         text = self.output + terminal.plain(text)
@@ -72,6 +75,12 @@ class Jobs:
         except (KeyError, ValueError):
             raise ValueError("Unbekannte Job-ID. Siehe /jobs.") from None
 
+    def proposal(self, number):
+        job = self.get(number)
+        if job.draft is None or job.state != "Entwurf":
+            raise ValueError("Keine offene Entwurfs-ID. Siehe /jobs.")
+        return job.draft
+
     async def stop(self, job):
         if not job.task.done():
             job.task.cancel()
@@ -107,10 +116,25 @@ async def shell(job, root, command):
             await proc.communicate()
 
 
-async def team(job, root, cfg, goal, staged=False):
+async def team(job, root, cfg, goal, staged=False, *, diff=""):
     def progress(label):
         job.append(label + "\n")
 
-    result = await terminal.run(root, cfg, "team", goal, staged=staged, progress=progress)
+    extra = {"stdin": diff} if diff else {}
+    result = await terminal.run(root, cfg, "team", goal, staged=staged, progress=progress, **extra)
     job.append("\n" + terminal.render(result))
     return "Teilresultat" if result.get("partial") else "fertig"
+
+
+async def trial(job, root, draft, command):
+    draft.verify(root)
+    with tempfile.TemporaryDirectory(prefix="dgkn-") as directory:
+        dest = Path(directory)
+        copying = asyncio.create_task(asyncio.to_thread(drafts.copy_project, root, dest, draft))
+        try:
+            await asyncio.shield(copying)
+        except asyncio.CancelledError:
+            await asyncio.gather(copying, return_exceptions=True)
+            raise
+        draft.verify(root)
+        return await shell(job, dest, command)

@@ -30,6 +30,10 @@ def allowed(path: Path) -> bool:
 
 
 def read_file(root: Path, name: str) -> str:
+    return read_bytes(root, name).decode("utf-8-sig")
+
+
+def read_bytes(root: Path, name: str) -> bytes:
     relative = Path(name)
     if not relative.parts or relative.anchor or ".." in relative.parts or not allowed(relative):
         raise ValueError(f"Nur ungeschützte, relative Projektpfade erlaubt · {name!r}")
@@ -45,7 +49,7 @@ def read_file(root: Path, name: str) -> str:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES or b"\0" in data:
         raise ValueError(f"Binärdatei oder mehr als 256 KiB · {name!r}")
-    return data.decode("utf-8-sig")
+    return data
 
 
 def symbols(text: str, suffix: str):

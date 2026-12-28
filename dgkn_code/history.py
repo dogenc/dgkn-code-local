@@ -53,10 +53,26 @@ class History:
         self.future.clear()
         if not tracked:
             return "\nKein Checkpoint für diese Datei (Größe, Pfad oder Zugriff)."
-        self.past.append(Change(path, old, data, stat.S_IMODE(path.stat().st_mode)))
+        self._record(Change(path, old, data, stat.S_IMODE(path.stat().st_mode)))
+        return ""
+
+    def replace_checked(self, root: Path, path: Path, before: bytes, after: bytes):
+        def verify():
+            check_path(root, path)
+            if path.stat().st_size != len(before) or path.read_bytes() != before:
+                raise ValueError("Datei inzwischen geändert. Abbruch ohne Überschreiben.")
+
+        verify()
+        if max(len(before), len(after)) > MAX_FILE:
+            raise ValueError("Datei zu groß für den Checkpoint.")
+        mode = replace_file(path, after, verify)
+        self.future.clear()
+        self._record(Change(path, before, after, mode))
+
+    def _record(self, change):
+        self.past.append(change)
         while len(self.past) > 40 or sum(len(c.before or b"") + len(c.after) for c in self.past) > MAX_TOTAL:
             self.past.pop(0)
-        return ""
 
     def peek(self, root: Path, redo: bool):
         stack = self.future if redo else self.past
@@ -87,15 +103,20 @@ class History:
                 stream.write(data)
             path.chmod(confirmed.mode)
         else:
-            mode = stat.S_IMODE(path.stat().st_mode)
-            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-                temp = Path(stream.name)
-            try:
-                temp.write_bytes(data)
-                temp.chmod(mode)
-                self.peek(root, redo)
-                os.replace(temp, path)
-            finally:
-                temp.unlink(missing_ok=True)
+            replace_file(path, data, lambda: self.peek(root, redo))
         source, target = (self.future, self.past) if redo else (self.past, self.future)
         target.append(source.pop())
+
+
+def replace_file(path, data, verify):
+    mode = stat.S_IMODE(path.stat().st_mode)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+    try:
+        temp.write_bytes(data)
+        temp.chmod(mode)
+        verify()
+        os.replace(temp, path)
+        return mode
+    finally:
+        temp.unlink(missing_ok=True)

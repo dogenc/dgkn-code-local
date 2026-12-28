@@ -27,6 +27,9 @@ TASKS = {
              "prüfbaren Tests. Unterscheide Annahmen von sichtbaren Fakten."),
     "diagnose": ("Erkläre die erste wahrscheinliche Fehlerursache anhand der Ausgabe. Zitiere die relevante "
                  "Zeile und nenne einen minimalen Fix und einen Prüfweg."),
+    "draft": ('Antworte nur mit JSON der Form {"edits":[{"old":"exakter Text","new":"Ersatz"}]}. '
+              'Nutze 1 bis 20 kleine, disjunkte Ersetzungen. Jeder old-Text muss in der '
+              'Originaldatei genau einmal vorkommen. Beachte Einrückung und JSON-Escapes.'),
     "ask": "Beantworte die Frage präzise in der Sprache des Nutzers.",
 }
 
@@ -54,7 +57,7 @@ def prepare(root, mode, prompt, files, stdin, staged):
     parts = []
     if mode == "team" and staged:
         parts.append(project.git_diff(root, True))
-    elif mode == "plan" or (mode == "team" and not files):
+    elif mode == "plan" or (mode == "team" and not files and not stdin):
         parts.append(project.project_map(root))
     elif mode in ("review", "commit"):
         parts.append(project.git_diff(root, staged or mode == "commit"))

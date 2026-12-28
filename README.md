@@ -67,6 +67,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Entwürfe](#entwürfe-testen-und-übernehmen)** vergleichen, vom Team prüfen lassen und in einer Projektkopie testen.
 - **[Lokales Agententeam](#agententeam-jobs-und-checkpoints)** mit drei Rollen, Live-Logs über F5 und bestätigter Übergabe.
 - **[Dateiänderungen rückgängig machen](#änderungen-rückgängig-machen)** mit Vorschau, Konfliktprüfung und Redo.
 - **[Terminal und Pipelines](#terminal-und-pipelines)** für Fehlerdiagnosen, Projektübersichten, Git-Reviews und JSON-Ausgabe.
@@ -256,6 +257,48 @@ Die JSON-Ausgabe enthält die Einzelberichte unter `agents`, die gemeinsame Antw
 unter `answer` und das Feld `partial`. Prüfe dieses Feld in Skripten auch bei Exitcode 0.
 Die Teammitglieder arbeiten im Lesemodus ohne Werkzeugzugriff.
 
+### Entwürfe testen und übernehmen
+
+Du kannst eine Änderung ausprobieren, während die Originaldatei unverändert bleibt.
+Das Beispiel beginnt mit einer leeren Jobliste. Warte vor dem nächsten Schritt jeweils
+auf das Ergebnis und verwende die IDs aus `/jobs`.
+
+```text
+/draft src/import.py Überspringe leere CSV-Zeilen und erhalte die Zeilennummern.
+/logs 1
+/refine 1 Behandle auch Zeilen, die nur Leerzeichen enthalten.
+/audit 2 Prüft besonders die Zeilennummern in den Fehlermeldungen.
+/try 2 python -m pytest -q tests/test_import.py
+/apply 2
+```
+
+- **Entwerfen.** `/draft` sendet eine vorhandene UTF-8-Projektdatei und dein Ziel an
+  das lokale Modell. Setze Pfade mit Leerzeichen in doppelte Anführungszeichen.
+  Das Modell braucht kein Tool Calling. Es muss eindeutige Textersetzungen als JSON
+  liefern. DGKN verwirft mehrdeutige oder überlappende Treffer. Python- und JSON-Dateien
+  durchlaufen zusätzlich eine Syntaxprüfung. Für andere Formate siehst du einen Textvergleich.
+- **Vergleichen.** `/refine` erzeugt eine weitere Variante. Beide Diffs beziehen sich
+  auf dasselbe Original. Wechsle mit `F5` und den Pfeiltasten zwischen den Jobs.
+  `/audit ID [Fokus]` gibt dem lokalen Dreierteam den ausgewählten Diff zur Prüfung.
+  Review und Testlauf haben jeweils eigene Job-IDs. Verwende für `/apply` die ID des Entwurfs.
+- **Testen.** `/try` startet deinen Befehl in einer temporären Kopie des aktuellen
+  Projekts mit der gewählten Variante. Nach dem Lauf wird die Kopie entfernt.
+  Punktdateien und -ordner, erkannte sensible Pfade, Links sowie typische Build- und
+  Abhängigkeitsordner wie `node_modules` und `.venv` fehlen dort. Grenze der Kopie
+  sind 128 MiB und 10.000 Einträge. Prüfe den Exitcode und die Ausgabe im Jobfenster.
+- **Übernehmen.** `/apply` zeigt den Diff und prüft vor dem Schreiben erneut den
+  Dateiinhalt. Bei zwischenzeitlichen Änderungen bricht DGKN ab. Mit `/undo`
+  kannst du die Übernahme zurücknehmen. Review und Testlauf sind optional.
+
+**Die Kopie ist keine Sandbox.** Ein Test kann vorgeschlagenen Code ausführen und
+mit deinen Benutzerrechten auf das Original, andere Dateien, Geräte und das Netzwerk
+zugreifen. Prüfe den Diff und den Befehl. Sowohl `/try` als auch `/apply` erfordern
+auch bei YOLO eine ausdrückliche Bestätigung mit `J`. `Enter` bricht ab.
+
+Entwürfe bleiben im Speicher, solange der zugehörige Job vorhanden ist. Pro Entwurf
+gilt eine Datei bis 256 KiB, maximal 20 Ersetzungen und ein Diff bis 16.000 Zeichen.
+Der verfügbare Modellkontext kann die Eingabe weiter begrenzen.
+
 ### Live-Logs und Übergabe an den Hauptagenten
 
 ```text
@@ -301,7 +344,7 @@ inzwischen geändert, bricht DGKN ab. Beim Rückgängigmachen einer neu erstellt
 Datei wandert diese in den Papierkorb. Eine neue Änderung verwirft den Redo-Verlauf.
 
 Ein Checkpoint gilt für **einen** erfolgreichen Schreib- oder Bearbeitungsvorgang mit
-`write_file` oder `edit_file` im Projekt. Shell-Befehle, Papierkorb-Aktionen, Geräte,
+`write_file`, `edit_file` oder `/apply` im Projekt. Shell-Befehle, Papierkorb-Aktionen, Geräte,
 Installationen und Git-Operationen sind davon ausgenommen. Die Historie sichert
 Dateiinhalte, keine Verzeichnisse oder vollständigen Dateimetadaten. Sie überspringt
 geschützte Pfade und Inhalte über 2 MB. Maximal 40 Änderungen mit zusammen 20 MB
@@ -734,6 +777,7 @@ Code in `dgkn_code/`:
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
+| `drafts.py` | Entwürfe, Prüfung und temporäre Projektkopien |
 | `jobs.py` · `job_view.py` | Hintergrundprozesse und Live-Logs |
 | `terminal.py` | Einmalbefehle, Logdiagnose und JSON-Ausgabe |
 | `project.py` | Projektübersicht, Dateiauswahl und Git-Diffs |
