@@ -67,6 +67,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Variantenvergleich](#drei-lösungswege-im-vergleich)** mit drei KI-Entwürfen, Testläufen gegen das Original und Fehleranalyse.
 - **[Entwürfe](#entwürfe-testen-und-übernehmen)** vergleichen, vom Team prüfen lassen und in einer Projektkopie testen.
 - **[Lokales Agententeam](#agententeam-jobs-und-checkpoints)** mit drei Rollen, Live-Logs über F5 und bestätigter Übergabe.
 - **[Dateiänderungen rückgängig machen](#änderungen-rückgängig-machen)** mit Vorschau, Konfliktprüfung und Redo.
@@ -299,6 +300,48 @@ Entwürfe bleiben im Speicher, solange der zugehörige Job vorhanden ist. Pro En
 gilt eine Datei bis 256 KiB, maximal 20 Ersetzungen und ein Diff bis 16.000 Zeichen.
 Der verfügbare Modellkontext kann die Eingabe weiter begrenzen.
 
+### Drei Lösungswege im Vergleich
+
+Mit `/race` lässt du dasselbe lokale Modell drei Entwürfe für **eine Datei** erstellen.
+Die drei Aufträge setzen unterschiedliche Schwerpunkte auf eine minimale Änderung,
+Randfälle und die Struktur des Codes. Sie lesen denselben Ausgangsstand. Ollama
+kann die Anfragen je nach Hardware nacheinander bearbeiten. Die Vorschläge können
+identisch ausfallen. Ein fehlgeschlagener Entwurf stoppt die anderen nicht.
+
+Angenommen, die Entwürfe bekommen die IDs 1 bis 3 und der Vergleich die ID 4.
+Verwende die tatsächlichen Nummern aus `/jobs`. Warte vor dem Vergleich auf die
+Entwürfe und wähle nur die Varianten aus, die du geprüft hast.
+
+```text
+/race src/import.py Behebe den Absturz bei leeren CSV-Zeilen.
+/compare 1,2
+/bench 1,2,3 python -m pytest -q tests/test_import.py
+/score 4
+```
+
+- `/compare 1,2` zeigt den direkten Unterschied zwischen zwei offenen Varianten.
+- `/bench` braucht ein bis drei Entwurfs-IDs mit demselben Original. Ein Dialog zeigt
+  den Befehl, die Anzahl der Läufe und alle Diffs. Nur `J` startet den Vergleich,
+  auch bei YOLO. DGKN legt zuerst für das Original und jeden Entwurf eine eigene
+  [Testkopie](#entwürfe-testen-und-übernehmen) an. Dann läuft derselbe Befehl
+  nacheinander in jeder Kopie. Zeitlimit je Lauf sind fünf Minuten. Mit `F5`
+  siehst du die Ausgabe, mit `/stop 4` brichst du den Vergleich ab.
+- `/score 4` zeigt Exitcodes, Laufzeiten und Hinweise auf erkannte Testergebnisse.
+  Ein Exitcode von 0 allein belegt keinen bestandenen Test. Vergleiche die Ausgaben,
+  bevor du einen Entwurf mit `/apply ID` übernimmst.
+- `/diagnose 4:0` analysiert nur die Ausgabe des Originals, `/diagnose 4:2` die
+  von Entwurf 2. Die Zahl nach dem Doppelpunkt ist die Entwurfs-ID.
+- Ist Entwurf 2 gescheitert, erzeugt `/repair 4:2` nach Bestätigung einen weiteren
+  Entwurf aus seiner Dateiversion und dem angezeigten Fehlerauszug. Für das Original
+  verwende `/repair 4:0`. Du kannst einen Hinweis anhängen. Der Vergleich bleibt
+  erhalten, solange der Job gespeichert ist. Prüfe den neuen Entwurf erneut mit
+  `/bench`. DGKN führt ihn nicht automatisch aus.
+
+**Verwende nur wiederholbare Testbefehle.** Die Kopien sind keine Sandbox. Der Befehl
+und der getestete Code laufen zwei- bis viermal mit deinen Benutzerrechten.
+Zugriffe auf externe Dateien, Dienste, Geräte und Datenbanken können dauerhafte
+Auswirkungen haben. Die Messwerte stammen aus je einem Lauf pro Variante.
+
 ### Live-Logs und Übergabe an den Hauptagenten
 
 ```text
@@ -323,9 +366,9 @@ Der verfügbare Modellkontext kann die Eingabe weiter begrenzen.
 
 Wie `!befehl` führt `/bg` deine Eingabe direkt mit deinen Benutzerrechten aus.
 Verwende nur geprüfte Befehle. Es gibt keine interaktive Standardeingabe und kein
-automatisches Zeitlimit für Hintergrundprozesse. Programme können Ausgaben puffern.
+automatisches Zeitlimit für `/bg`. Für `/bench` gelten fünf Minuten pro Lauf. Programme können Ausgaben puffern.
 Maximal vier Jobs laufen gleichzeitig. Die letzten 20 Jobs und bis zu 65.536 Zeichen
-je Ausgabe bleiben im Arbeitsspeicher. Beim Ordner- oder Sitzungswechsel und regulären Beenden
+je Ausgabe bleiben im Arbeitsspeicher. Bei Vergleichen bleibt zusätzlich je Lauf ein Log mit bis zu 65.536 Zeichen erhalten. Beim Ordner- oder Sitzungswechsel und regulären Beenden
 stoppt DGKN laufende Jobs. Unabhängig gestartete Dienste können weiterlaufen.
 Der Eingabeverlauf und das Audit-Log können Befehle enthalten.
 
