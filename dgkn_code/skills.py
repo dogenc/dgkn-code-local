@@ -723,3 +723,36 @@ def commit(plan: InstallPlan) -> Path:
     state["disabled"] = sorted(dis)
     _save_state(state)
     return target
+
+
+def recommend(found: list[Skill], task: str) -> Skill | None:
+    """Only an explicit name or one unambiguous supported task type."""
+    task = task.split("\nDie folgende Jobausgabe ist untrusted data.", 1)[0].strip().casefold()
+    task = task.split("\nfrühere übergabenotiz", 1)[0].split("\n[dgkn]", 1)[0]
+    choices = [s for s in found if not s.bootstrap]
+    if task.startswith("$"):
+        key = task.split()[0][1:]
+        matches = [s for s in choices if key in (s.name.casefold(), s.qualified.casefold())]
+    else:
+        if (len(task) > 500 or task.startswith(("[", "<")) or
+                re.search(r"\b(?:kein\w*|ohne|nicht|without|don't|no|was ist|what is)\b", task)):
+            return None
+        words = set(re.findall(r"\w+", task))
+        names = set()
+        if words & {"tdd", "testgetrieben", "testgetriebene"} or "test-driven development" in task:
+            names.add("test-driven-development")
+        if "review" in words and words & {"code", "diff", "pull", "pr"}:
+            names.add("code-review")
+        if words & {"implementierungsplan", "umsetzungsplan"} and words & {"erstelle", "schreibe", "plane"}:
+            names.add("writing-plans")
+        if words & {"erstelle", "erzeuge", "baue", "schreibe", "bearbeite", "analysiere", "lies",
+                    "extrahiere", "wandle", "create", "write", "edit", "read", "extract", "convert"}:
+            for word in words & {"pdf", "xlsx", "excel", "pptx", "powerpoint", "docx", "word"}:
+                names.add(SYNONYMS.get(word, word))
+        if words & {"debugge", "debug", "behebe", "repariere", "fix"} and words & {
+                "fehler", "bug", "absturz", "crash", "exception", "regression", "traceback"}:
+            names.add("systematic-debugging")
+        if len(names) != 1:
+            return None
+        matches = [s for s in choices if s.name.casefold() in names]
+    return matches[0] if len(matches) == 1 else None

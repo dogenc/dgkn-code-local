@@ -84,8 +84,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
   Ollama – du siehst sofort, welche Kontextlänge komplett in die GPU passt.
 - **Sicherheit ab Werk:** Ordner-Vertrauen, Schutz vor Geheimnis-Dateien, Warnung bei riskanten
   Befehlen, Audit-Log – auch im YOLO-Modus.
-- **Sitzungen fortsetzen:** vollständiger Verlauf pro Ordner, automatische Zusammenfassung bei vollem
-  Kontext, `/resume` wie `claude --continue`.
+- **[Sitzungen fortsetzen](#sitzungen-fortsetzen)** mit Projekt-JSON, privater Übergabenotiz,
+  Kontextwarnungen und automatischer Zusammenfassung.
 - **Bedienbar wie ein Profi-Tool:** Textual-TUI mit Pferdeporträt, Matrix-Intro, durchsuchbarem
   Befehlsmenü (F1) und Befehlen in normaler Sprache.
 
@@ -325,7 +325,7 @@ Wie `!befehl` führt `/bg` deine Eingabe direkt mit deinen Benutzerrechten aus.
 Verwende nur geprüfte Befehle. Es gibt keine interaktive Standardeingabe und kein
 automatisches Zeitlimit für Hintergrundprozesse. Programme können Ausgaben puffern.
 Maximal vier Jobs laufen gleichzeitig. Die letzten 20 Jobs und bis zu 65.536 Zeichen
-je Ausgabe bleiben im Arbeitsspeicher. Beim Ordnerwechsel und regulären Beenden
+je Ausgabe bleiben im Arbeitsspeicher. Beim Ordner- oder Sitzungswechsel und regulären Beenden
 stoppt DGKN laufende Jobs. Unabhängig gestartete Dienste können weiterlaufen.
 Der Eingabeverlauf und das Audit-Log können Befehle enthalten.
 
@@ -548,15 +548,61 @@ bleiben Aufgaben für den Agenten. Abschalten: `/nl aus`.
 
 ## Sitzungen fortsetzen
 
-DGKN speichert nach **jeder** Aufgabe den kompletten Verlauf pro Arbeitsordner unter
-`%USERPROFILE%\.dgkn\sessions\`. Beim nächsten Start im selben Ordner fragt DGKN, ob du fortsetzen willst –
-wie `claude --continue`. Der Agent hat dann wieder den vollen Kontext (inkl. der Zusammenfassung, falls der
-Kontext zwischendurch voll war) und macht genau dort weiter.
+Mit `/pause` kannst du vor Feierabend festhalten, was als Nächstes ansteht.
 
-- `/resume` setzt die gespeicherte Sitzung des Ordners fort, `/sessions` listet alle gespeicherten Sitzungen.
-- `/clear` beginnt neu und verwirft den gespeicherten Stand dieses Ordners.
-- Läuft der Kontext während der Arbeit voll, fasst DGKN automatisch zusammen (siehe unten) – und genau dieser
-  komprimierte Stand wird gespeichert. So geht beim Weitermachen nichts verloren.
+```text
+/pause Den CSV-Import mit leeren Zeilen testen. Danach die Fehlermeldungen prüfen.
+/stand
+/exit
+```
+
+Starte `dgkn` später im selben Ordner und wähle **Fortsetzen**. Die Vorschau zeigt
+den letzten Auftrag, den Prüfstand der letzten Aufgabe und deine Notiz. Beim Fortsetzen
+wartet DGKN auf deine Eingabe. Schreib zum Beispiel „Mach weiter“. Die Notiz ergänzt
+den nächsten Auftrag. DGKN startet beim Laden keine alten Befehle oder Jobs.
+
+| Befehl | Wirkung |
+|---|---|
+| `/stand` | Zuletzt gespeicherten Stand dieses Ordners anzeigen |
+| `/pause [Notiz]` | Stand und optional bis zu 1.000 Zeichen für die nächste Aufgabe sichern. Die CLI und Hintergrundjobs laufen weiter |
+| `/resume` · `/sessions` | Sitzung dieses Ordners laden oder gespeicherte Sitzungen auflisten |
+| `/new` | Leeren Chat öffnen. Der vorherige Stand bleibt bis zur nächsten Speicherung eines befüllten Chats verfügbar |
+| `/clear` | Chat und gespeicherten Sitzungsstand dieses Ordners verwerfen |
+| `/cd <Ordner>` | Alten Stand sichern, Projekt wechseln und mit leerem Verlauf beginnen |
+
+Beim Wechsel des Projekts oder der Sitzung werden Hintergrundjobs beendet, Entwürfe,
+Undo-Verlauf und Sitzungsfreigaben zurückgesetzt. Beende die CLI mit `/exit`.
+Wenn der Agent noch arbeitet, stoppe ihn zuerst mit `Esc`. Bei einem Abbruch
+prüfe den tatsächlichen Dateistand und laufende Prozesse, bevor du Aktionen wiederholst.
+
+### Wo DGKN den Stand sichert
+
+In einem vertrauten Projekt sichert die interaktive CLI den Auftrag vor der Modellanfrage,
+nach vollständigen Werkzeugrunden, nach der Aufgabe und beim regulären Beenden.
+Ein harter Abbruch kann die letzte Aktion vor der nächsten Sicherung treffen.
+
+- **Im Projekt** enthält `.dgkn/session/state.json` die Kennung der Sicherung, Zeit,
+  Status, Kontextverbrauch, Prüfstand und bis zu 40 relative Dateipfade aus dem letzten
+  Änderungsbericht. Eine eigene `.gitignore` blendet den Ordner für Git aus. Bereits
+  versionierte Dateien bleiben versioniert. Die Projektdatei enthält keine Chattexte,
+  Befehlsausgaben, Diffs oder Übergabenotizen.
+- **Im Benutzerprofil** liegt unter `~/.dgkn/sessions/` eine private JSON-Datei je
+  Arbeitsordner. Sie enthält bis zu 400 Nachrichten, gegebenenfalls eine Zusammenfassung,
+  den letzten Bericht und die Notiz im Klartext. Auch der lokale Eingabeverlauf kann die Notiz enthalten. Die Projektdatei allein reicht für
+  einen Umzug auf einen anderen Rechner nicht aus. DGKN vergleicht die Kennungen und
+  lädt ausschließlich den privaten Verlauf. Einträge im Projekt können keine
+  Anweisungen zum Fortsetzen einschleusen.
+
+### Wenn der Kontext knapp wird
+
+Die Kopfzeile zeigt die geschätzte Belegung in Prozent. Ab **70 %** warnt DGKN.
+Prüfe mit `F3` einzelne Ausgaben oder starte `/compact`. Ab **85 %** versucht DGKN,
+den bisherigen Verlauf vor der nächsten Aufgabe oder zwischen Werkzeugrunden
+zusammenzufassen. Eine leere, abgebrochene oder zu große Zusammenfassung ersetzt
+den bisherigen Verlauf nicht. Bleibt die Belegung vor dem nächsten regulären Modellaufruf
+bei mindestens **95 %**, hält der Agent an. Kürze den Kontext oder erhöhe das Limit.
+Eine Zusammenfassung kann Details auslassen. Wichtige Auszüge kannst du in
+[der Kontextansicht](#modellkontext-f3) mit **Merken** sichern.
 
 ## Effort
 
@@ -591,7 +637,20 @@ benötigen zum automatischen Laden ein Modell mit Tool-Calling. Format wie bei C
 /skill systematic-debugging der Login wirft einen 500er    # Skill gezielt für eine Aufgabe
 ```
 
-**Skills starten immer aus.** Bei jedem Start ist kein Skill aktiv (kein Skill-Zähler in der Kopfzeile). Der Agent
+**Automatische Auswahl.** In vertrauten Ordnern mit nativem Tool Calling erkennt DGKN
+eindeutige Aufträge wie „Erstelle eine Excel-Tabelle“ oder „Behebe den Absturz“ für
+installierte Skills wie `xlsx` und `systematic-debugging`. Die Auswahl verwendet feste
+Muster für Fehlersuche, TDD, Code-Review, Umsetzungspläne, PDF, Excel, Word und PowerPoint. Mit
+`$paket:name Auftrag` oder einem eindeutigen `$name Auftrag` wählst du selbst.
+Bei Mehrdeutigkeit entscheidet die Vorauswahl nicht. Das Modell kann wie bisher
+`use_skill` anfordern.
+
+Die Vorauswahl lädt höchstens einen passenden Skill für die Dauer des Auftrags.
+DGKN zeigt den Namen an und fragt vor dem Aktivieren eines ausgeschalteten Skills.
+Übersteigt die Anleitung 12.000 Zeichen oder würde sie den Kontext auf mindestens
+85 % füllen, erscheint ein Hinweis. Die Vorauswahl installiert keine Pakete.
+
+**Skills starten standardmäßig aus.** Bei jedem Start ist kein Skill aktiv (kein Skill-Zähler in der Kopfzeile). Der Agent
 sieht in seiner Liste trotzdem alle installierten Skills und fragt bei einer passenden Aufgabe nach, ob er einen
 **aktivieren** darf (Dialog mit **Enter = Aktivieren & nutzen**). Einschalten gilt nur für die laufende Sitzung –
 beim nächsten Start ist wieder alles aus. Im **F1-Menü** lässt sich jeder Skill mit **Enter** direkt an/aus schalten.

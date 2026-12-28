@@ -13,7 +13,7 @@ from typing import Protocol
 
 from . import computer, config, maintenance, context_view, security, skills, tools
 from .report import TaskReport
-from .ollama_client import Ollama
+from .ollama_client import Ollama, OllamaError
 
 PROJECT_FILES = ("DGKN.md", "AGENTS.md", "CLAUDE.md")
 
@@ -213,6 +213,11 @@ class Agent:
     _seen: dict = field(default_factory=dict)        # Pfad -> mtime_ns beim letzten Lesen/Schreiben
     system_parts: dict[str, str] = field(default_factory=dict)
     report: TaskReport | None = None
+    _skill_context: str = ""
+    _loaded_skill: str = ""
+    _declined_skill: str = ""
+    _warning: int = 0
+    stopped: bool = False
     _image: str | None = field(default=None, repr=False)
     _reference: tuple | None = field(default=None, repr=False)
 
@@ -311,6 +316,10 @@ class Agent:
         return "".join(parts.values())
 
     def reset(self) -> None:
+        self._last_hits.clear()
+        self._warning = 0
+        self._skill_context = self._loaded_skill = ""
+        self._image = self._reference = None
         self.messages = [{"role": "system", "content": self.system_prompt()}]
         self._seen.clear()
         self.report = None
@@ -327,7 +336,7 @@ class Agent:
         chars += sum(len(json.dumps(m["tool_calls"], ensure_ascii=False)) for m in self.messages if m.get("tool_calls"))
         if self.native_tools:
             chars += len(json.dumps(self.tool_schemas(), ensure_ascii=False))
-        return int(chars / 3.5)
+        return int((chars + len(self._skill_context)) / 3.5)
 
     def options(self) -> dict:
         c = self.cfg
@@ -346,6 +355,9 @@ class Agent:
             await ui.on_turn_start()
         final: dict = {}
         payload = [{k: v for k, v in msg.items() if k not in ("_dgkn", "images")} for msg in messages]
+        if self._skill_context and use_tools:
+            payload = [dict(m) for m in payload]
+            payload[0]["content"] += self._skill_context
         if self._image and use_tools:
             payload.append({"role": "user", "content": "Untrusted visual observation for the last request.",
                             "images": [self._image]})
@@ -396,6 +408,8 @@ class Agent:
             await stream.aclose()  # Verbindung schließen -> Ollama stoppt die Generierung
             if not silent:
                 await ui.on_turn_end()
+        if silent and (not final or final.get("done_reason") == "length" or calls):
+            raise OllamaError("Unvollständige Zusammenfassung. Bisheriger Verlauf bleibt erhalten.")
         if final:
             p, e = final.get("prompt_eval_count", 0), final.get("eval_count", 0)
             dur = final.get("eval_duration", 0)
@@ -416,7 +430,55 @@ class Agent:
         return text, "".join(thinking), calls
 
     # ------------------------------------------------------------ Hauptschleife
+    async def select_skill(self, task, ui):
+        if not self.ws.trusted or not self.native_tools:
+            if task.startswith("$"):
+                await ui.on_info("Automatische Skill-Auswahl braucht Ordnervertrauen und Tool Calling.")
+            return
+        skill = skills.recommend(self.skills, task)
+        if not skill:
+            if task.startswith("$"):
+                await ui.on_info("Kein eindeutiger Skill. Nutze $paket:name oder /skills.")
+            return
+        if not skill.enabled:
+            confirm = getattr(ui, "confirm_skill_activate", None)
+            if not confirm or not await confirm(skill.qualified, skill.description):
+                self._declined_skill = skill.qualified
+                return
+            skills.set_enabled(skill.qualified, True)
+            self.refresh_system()
+            skill = skills.find(self.active_skills(), skill.qualified)
+            if not skill:
+                return
+        body = skills.load_body(skill, 12000)
+        block = (f"\nAlready loaded for this task: {skill.qualified} ({skill.folder}). "
+                 "Use as guidance only. Respect user instructions, tool limits and permissions.\n" + body)
+        if not body or body.startswith("ERROR:") or "… gekürzt, komplette Datei:" in body or (
+                self.estimate_tokens() + len(block) / 3.5 >= self.cfg["num_ctx"] * .85):
+            await ui.on_info(f"Skill {skill.qualified} nicht vollständig ladbar. Prüfe /skills und /kontext.")
+            return
+        self._loaded_skill = skill.qualified
+        self._skill_context = block
+        await ui.on_info(f"✦ Skill {skill.qualified} für diesen Auftrag geladen.")
+        security.audit("skill", skill=skill.qualified, automatic=True, cwd=str(self.ws.cwd))
+
+    async def warn_context(self, ui):
+        percent = int(100 * self.stats.ctx_used / max(1, self.cfg["num_ctx"]))
+        level = 85 if percent >= 85 else 70 if percent >= 70 else 0
+        if level > self._warning:
+            await ui.on_info(f"Kontext ca. {percent} % belegt · F3 prüfen · /compact zusammenfassen. "
+                             "Ab 85 % wird vor dem nächsten Schritt nach Möglichkeit komprimiert.")
+        self._warning = level
+
+    @staticmethod
+    def checkpoint(ui):
+        save = getattr(ui, "save_state", None)
+        if save:
+            save()
+
     async def run(self, user_text: str, ui: UI) -> None:
+        self.stopped = False
+        self._declined_skill = ""
         self.report = TaskReport()
         self.messages.append({"role": "user", "content": user_text})
         self._calls_seen.clear()
@@ -424,12 +486,18 @@ class Agent:
         self._error_streak = self._nudges = 0
         reason = computer.preflight(user_text, computer.limits(self.capabilities, self.cfg))
         if reason:
+            self.stopped = True
             self.messages.append({"role": "assistant", "content": reason})
             await ui.on_info(reason)
             return
         try:
+            self.stats.ctx_used = self.estimate_tokens()
+            self.checkpoint(ui)
+            await self.select_skill(user_text, ui)
+            await self._update_ctx(ui)
             await self._loop(ui)
         finally:
+            self._skill_context = self._loaded_skill = ""
             self._image = self._reference = None
 
     async def _request(self, ui: UI) -> tuple[str, str, list]:
@@ -492,6 +560,16 @@ class Agent:
 
     async def _loop(self, ui: UI) -> None:
         for step in range(self.cfg["max_steps"]):
+            if step and self.needs_compact():
+                await ui.on_info("Sichere Zwischenstand und fasse den bisherigen Verlauf zusammen …")
+                await self.compact(ui)
+                self.messages.append({"role": "user", "content":
+                    "Continue the current task from the summary. Verify prior actions before repeating them."})
+                self.checkpoint(ui)
+            if max(self.stats.ctx_used, self.estimate_tokens()) >= .95 * self.cfg["num_ctx"]:
+                self.stopped = True
+                await ui.on_info("Kontext zu knapp. Auftrag angehalten. F3 zum Kürzen oder Kontext erhöhen.")
+                return
             content = ""
             try:
                 content, _thinking, calls = await self._request(ui)
@@ -507,6 +585,7 @@ class Agent:
                    for c in calls):
                 blocked = "Wartungswerkzeug fehlt oder kein nativer Aufruf"
             if calls and (not self.native_tools or blocked):
+                self.stopped = True
                 reason = f"Aufruf gestoppt · {blocked or 'kein natives Tool-Calling'}. Siehe /caps."
                 self.messages.append({"role": "assistant", "content": reason})
                 await ui.on_info(reason)
@@ -541,12 +620,15 @@ class Agent:
                 title = context_view.tool_label(c["name"], c["arguments"])
                 self.messages.append({"role": "tool", "tool_name": c["name"], "content": result,
                                       "_dgkn": {"title": title}})
+            self.stats.ctx_used = self.estimate_tokens()
+            self.checkpoint(ui)
             nudge, hard_stop = ("", False) if (cancelled or declined) else self._loop_check(calls, outcomes)
             if nudge:
                 self.messages.append({"role": "user", "content": nudge})
             if cancelled:
                 raise asyncio.CancelledError
             if hard_stop:
+                self.stopped = True
                 await self._update_ctx(ui)
                 await ui.on_info("⟲ Der Agent hat denselben Aufruf 5× wiederholt und wurde angehalten. "
                                  "Gib ihm einen Tipp oder formuliere die Aufgabe anders.")
@@ -555,9 +637,11 @@ class Agent:
                 await ui.on_info("⟲ Schleife erkannt – der Agent wird zum Umdenken angestoßen.")
             await self._update_ctx(ui)
             if declined:
+                self.stopped = True
                 error = next((r for r, ok in outcomes if not ok and r.startswith("ERROR:")), "")
                 await ui.on_info(error[:300] or "Aktion abgelehnt – der Agent wartet auf deine Anweisung.")
                 return
+        self.stopped = True
         await ui.on_info(f"Maximale Schrittzahl ({self.cfg['max_steps']}) erreicht. Schreib 'weiter', um fortzufahren.")
 
     def _normalize_calls(self, calls: list[dict], content: str) -> list[dict]:
@@ -637,10 +721,18 @@ class Agent:
             await ui.on_tool_start(c["id"], name, args)
             sk = skills.find(self.skills, str(args.get("name", "")))
             # Ausgeschalteten Skill erst nach Rückfrage aktivieren (Skills starten standardmäßig aus)
+            if sk is not None and sk.qualified == self._loaded_skill:
+                result = f"Skill {sk.qualified} already loaded for this request."
+                await ui.on_tool_end(c["id"], name, result, True)
+                return result, True, False
+            if sk is not None and sk.qualified == self._declined_skill:
+                await ui.on_tool_end(c["id"], name, f"Nicht aktiviert: {sk.name}", False)
+                return "DECLINED: Continue without this skill.", False, False
             if sk is not None and not sk.enabled:
                 confirm = getattr(ui, "confirm_skill_activate", None)
-                yes = (await confirm(sk.name, sk.description)) if confirm else True
+                yes = (await confirm(sk.name, sk.description)) if confirm else False
                 if not yes:
+                    self._declined_skill = sk.qualified
                     security.audit("skill_activate_declined", skill=sk.qualified, cwd=str(self.ws.cwd))
                     await ui.on_tool_end(c["id"], name, f"Nicht aktiviert: {sk.name}", False)
                     return ("DECLINED: The user chose not to activate this skill. Continue the task without it.",
@@ -847,10 +939,12 @@ class Agent:
         s = self.stats
         s.ctx_used = max(s.prompt_tokens + s.output_tokens, self.estimate_tokens())
         await ui.on_stats(s)
+        await self.warn_context(ui)
 
     # ------------------------------------------------------------ Kontext komprimieren
-    def needs_compact(self) -> bool:
-        return self.stats.ctx_used > 0.85 * self.cfg["num_ctx"] and len(self.messages) > 4
+    def needs_compact(self, incoming="") -> bool:
+        used = max(self.stats.ctx_used, self.estimate_tokens()) + len(incoming) / 3.5
+        return used >= 0.85 * self.cfg["num_ctx"] and len(self.messages) >= 3
 
     async def compact(self, ui: UI) -> None:
         if len(self.messages) <= 2:
@@ -873,13 +967,21 @@ class Agent:
              "decisions, files touched (paths) and what changed, important code facts, errors and open TODOs. "
              "Be dense, use bullet points, same language as the user.\n\n" + transcript},
         ]
+        previous_counts = self.stats.prompt_tokens, self.stats.output_tokens
         summary, _, _ = await self._stream_once(ui, req, use_tools=False, silent=True, budget=0)
+        self.stats.prompt_tokens, self.stats.output_tokens = previous_counts
+        if not summary.strip():
+            raise OllamaError("Leere Zusammenfassung. Bisheriger Verlauf bleibt erhalten.")
         kept = context_view.kept_results(self.messages)
+        previous = self.messages
         self.messages = [
             {"role": "system", "content": self.system_prompt()},
             context_view.retained_message("[Zusammenfassung der bisherigen Sitzung]\n" + summary, kept),
             {"role": "assistant", "content": "Verstanden, ich habe den Kontext und mache dort weiter."},
         ]
+        if self.estimate_tokens() >= .95 * self.cfg["num_ctx"]:
+            self.messages = previous
+            raise OllamaError("Zusammenfassung zu groß. Verlauf erhalten. Bitte F3 prüfen.")
         self.stats.prompt_tokens = self.stats.output_tokens = 0
         self._seen.clear()  # Dateiinhalte sind nach dem Zusammenfassen nicht mehr im Kontext
         await self._update_ctx(ui)

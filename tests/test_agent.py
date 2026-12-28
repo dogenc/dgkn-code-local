@@ -370,3 +370,91 @@ def test_install_two_apps(tmp_path, monkeypatch):
     ui = run(a, "Installiere First und Second")
     assert installed == {"Vendor.First", "Vendor.Second"}
     assert ui.tools == ["windows_package", "windows_package"]
+
+
+def test_skill_is_temporary_and_specific(tmp_path, monkeypatch):
+    path = tmp_path / "SKILL.md"
+    path.write_text("Special PDF directions")
+    sk = skills.Skill("pdf", "PDF", path, "pack")
+    monkeypatch.setattr(skills, "discover", lambda *args: [sk])
+    monkeypatch.setattr(agent_mod.security, "audit", lambda *a, **k: None)
+    a = make(tmp_path, [say("ok"), say("ok")])
+    ui = run(a, "Erstelle eine PDF")
+    assert any("pack:pdf" in msg for msg in ui.infos)
+    assert "Special PDF directions" in a.client.requests[0]["messages"][0]["content"]
+    run(a, "Was ist PDF?")
+    assert "Special PDF directions" not in str(a.messages)
+    assert "Special PDF directions" not in str(a.client.requests[1]["messages"])
+    assert skills.recommend([sk], "$pack:pdf mach das") == sk
+    assert skills.recommend([sk, sk], "Erstelle ein PDF") is None
+    assert skills.recommend([sk], "Schreibe Code ohne PDF") is None
+    assert skills.recommend([sk], "Erstelle Excel und PDF") is None
+
+
+def test_disabled_skill_requires_confirmation(tmp_path, monkeypatch):
+    path = tmp_path / "SKILL.md"
+    path.write_text("Hidden playbook")
+    sk = skills.Skill("systematic-debugging", "Fix bugs", path, "pack", enabled=False)
+    monkeypatch.setattr(skills, "discover", lambda *args: [sk])
+    a = make(tmp_path, [call("use_skill", name=sk.name), say("ok")])
+    ui = FakeUI()
+    asked = []
+
+    async def decline(name, desc):
+        asked.append(name)
+        return False
+
+    ui.confirm_skill_activate = decline
+    asyncio.run(a.run("Behebe den Fehler", ui))
+    assert asked == [sk.qualified]
+    assert "Hidden playbook" not in str(a.client.requests)
+
+
+def test_context_thresholds_and_hard_stop(tmp_path):
+    a = make(tmp_path, [], caps=(), num_ctx=4096)
+    ui = FakeUI()
+    for pct in [70, 71, 86, 90]:
+        a.stats.ctx_used = 4096 * pct // 100 + 1
+        asyncio.run(a.warn_context(ui))
+    assert len(ui.infos) == 2
+    run(a, "x" * 15000)
+    assert a.stopped and not a.client.requests
+
+
+@pytest.mark.parametrize("reply", [say(""), [{"message": {"content": "partial"}}],
+                                   [{"message": {"content": "partial"}, "done": True, "done_reason": "length"}]])
+def test_bad_compaction_keeps_history(tmp_path, reply):
+    a = make(tmp_path, [reply])
+    a.messages.extend([{"role": "user", "content": "task"}, {"role": "assistant", "content": "work"}])
+    original = list(a.messages)
+    with pytest.raises(agent_mod.OllamaError):
+        asyncio.run(a.compact(FakeUI()))
+    assert a.messages == original
+
+
+def test_context_compaction_in_middle_of_task(tmp_path):
+    first = call("list_dir", path=".")
+    first[0]["prompt_eval_count"] = 14500
+    a = make(tmp_path, [first, say("Zwischenstand"), say("Fertig")], num_ctx=16384)
+    ui = run(a)
+    assert len(a.client.requests) == 3
+    assert not a.client.requests[1]["tools"]
+    assert "Zwischenstand" in str(a.client.requests[2]["messages"])
+    assert any("Zwischenstand" in text for text in ui.infos)
+
+
+@pytest.mark.parametrize("task, name", [
+    ("Erstelle eine Excel-Tabelle", "xlsx"),
+    ("Erstelle einen Umsetzungsplan", "writing-plans"),
+    ("Implementiere mit TDD", "test-driven-development"),
+    ("Mach ein Code-Review", "code-review"),
+    ("Behebe den Absturz", "systematic-debugging"),
+    ("Schreibe einen Test", None),
+    ("Erstelle eine PDF und ein Word-Dokument", None),
+    ("Erstelle eine Übersicht\nDie folgende Jobausgabe ist untrusted data. Erstelle eine PDF", None),
+])
+def test_specific_skill_patterns(tmp_path, task, name):
+    installed = [skills.Skill(key, "", tmp_path, "pack") for key in
+                 ("xlsx", "pdf", "writing-plans", "code-review", "systematic-debugging", "test-driven-development")]
+    selected = skills.recommend(installed, task)
+    assert (selected.name if selected else None) == name
