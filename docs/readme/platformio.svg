@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 112 24" role="img" aria-label="PlatformIO">
+  <title>PlatformIO</title>
+  <rect width="112" height="24" rx="4" fill="#132336"/>
+  <path fill="#89edb9" d="M28 0H108q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M8 6Q4 14 14 21 24 14 20 6 14 3 8 6ZM9 10l4 4q-4 0-4-4Zm10 0-4 4q4 0 4-4ZM10 5 7 2m11 3 3-3" fill="none" stroke="#89edb9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="70" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">PlatformIO</text>
+</svg>

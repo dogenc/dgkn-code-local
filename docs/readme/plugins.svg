@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="24" viewBox="0 0 92 24" role="img" aria-label="Plugins">
+  <title>Plugins</title>
+  <rect width="92" height="24" rx="4" fill="#132336"/>
+  <path fill="#ffb889" d="M28 0H88q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M10 4v5m8-5v5M7 9h14m-12 0v3a5 5 0 0 0 10 0V9M14 17v4" fill="none" stroke="#ffb889" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="60" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Plugins</text>
+</svg>

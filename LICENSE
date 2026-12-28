@@ -1,16 +1,33 @@
-MIT License
+DGKN Name Preservation License 1.0
 
 Copyright © 2026 dgkn (DGKN@Labs)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is granted, free of charge, to use, copy, modify, merge, publish,
+distribute, sublicense and sell this software and its accompanying documentation
+(the "Software"), including for commercial purposes, subject to these conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Include this entire license and the copyright notice above in all copies
+   or substantial portions of the Software. Pass these conditions on to
+   recipients, including when sublicensing.
+
+2. When publishing or distributing the Software or a modified version of it,
+   including a public fork, keep "dgkn-code" as the project name and, where
+   applicable, the package name. Keep that name visible in the documentation
+   and package metadata. Additional labels, repository names and variant
+   identifiers are allowed as long as they do not replace "dgkn-code".
+
+3. Keep "dgkn" as a working command that starts the application's main CLI.
+   Source distributions must retain the corresponding entry point. Additional
+   commands and aliases are allowed. A placeholder or a message telling the
+   user to run another command does not satisfy this requirement.
+
+4. Clearly identify modified versions as such and do not claim that they
+   are official releases of DGKN@Labs without permission.
+
+Conditions 2 through 4 apply to distributions of the application, not to
+unrelated applications that incorporate only individual components.
+Third-party materials remain subject to their own licenses. This license
+does not revoke rights previously granted under other licenses.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

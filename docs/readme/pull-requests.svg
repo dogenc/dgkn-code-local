@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="133" height="24" viewBox="0 0 133 24" role="img" aria-label="Pull Requests">
+  <title>Pull Requests</title>
+  <rect width="133" height="24" rx="4" fill="#132336"/>
+  <path fill="#9ebcff" d="M28 0H129q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M8 9a2 2 0 1 0 0-4 2 2 0 1 0 0 4v6a2 2 0 1 0 0 4 2 2 0 1 0 0-4m12 0V9q0-2-2-2h-5l3-3m-3 3 3 3m4 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4" fill="none" stroke="#9ebcff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="80.5" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Pull Requests</text>
+</svg>

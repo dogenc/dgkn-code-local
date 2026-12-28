@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="24" viewBox="0 0 78 24" role="img" aria-label="Diffs">
+  <title>Diffs</title>
+  <rect width="78" height="24" rx="4" fill="#132336"/>
+  <path fill="#65dcff" d="M28 0H74q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M6 4h16v16H6ZM9 9h5m-2.5-2.5v5M14 16h5" fill="none" stroke="#65dcff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="53" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Diffs</text>
+</svg>

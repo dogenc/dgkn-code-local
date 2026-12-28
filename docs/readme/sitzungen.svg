@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="106" height="24" viewBox="0 0 106 24" role="img" aria-label="Sitzungen">
+  <title>Sitzungen</title>
+  <rect width="106" height="24" rx="4" fill="#132336"/>
+  <path fill="#f3a5db" d="M28 0H102q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M5 11a9 9 0 1 1 2 7M5 5v6h6m3-4v6l4 2" fill="none" stroke="#f3a5db" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="67" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Sitzungen</text>
+</svg>

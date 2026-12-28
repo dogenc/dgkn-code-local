@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="24" viewBox="0 0 78 24" role="img" aria-label="Tests">
+  <title>Tests</title>
+  <rect width="78" height="24" rx="4" fill="#132336"/>
+  <path fill="#c8b3ff" d="M28 0H74q4 0 4 4v16q0 4-4 4H28Z"/>
+  <path d="M10 4h8m-6 0v6l-6 10h16l-6-10V4m-6 10h8" fill="none" stroke="#c8b3ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="53" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Tests</text>
+</svg>

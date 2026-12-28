@@ -34,3 +34,32 @@ def test_release_gallery():
             if name.endswith(".gif"):
                 assert image.is_animated
             image.verify()
+
+
+def test_badges_and_destinations():
+    import re
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    headings = {re.sub(r"[^\w -]", "", line.lower()).replace(" ", "-")
+                for line in re.findall(r"^#+ (.+)$", readme, re.M)}
+    badges = re.findall(r'<a href="([^"]+)"><img src="(docs/readme/[^"]+.svg)" height="24" alt="([^"]+)">', readme)
+    assert {src for _, src, _ in badges} == {
+        p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/readme").glob("*.svg") if p.stem != "version"
+    }
+    for target, src, label in badges:
+        svg = ET.parse(ROOT / src).getroot()
+        assert svg.attrib["aria-label"] == label
+        if target.startswith("#"):
+            assert target[1:] in headings, target
+        else:
+            assert (ROOT / target).is_file()
+
+
+def test_distribution_identity():
+    metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'name = "dgkn-code"' in metadata
+    assert 'dgkn = "dgkn_code.terminal:main"' in metadata
+    assert 'license = "LicenseRef-DGKN-Name-Preservation-1.0"' in metadata
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert license_text.startswith("DGKN Name Preservation License 1.0")
+    assert '"dgkn-code"' in license_text and '"dgkn"' in license_text
