@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, terminal, tools, vault
+from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -78,6 +78,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/redo", "", "Zurückgenommene Dateiänderung wiederholen"),
     ]),
     ("Konnektoren", [
+        ("/ssh", "[BENUTZER@HOST:PORT]", "Interaktives SSH-Terminal öffnen"),
         ("/login", "github|gitlab", "Anmeldung über die offizielle Anbieter-CLI"),
         ("/vault", "list|save|open|delete [NAME]", "Verschlüsselte Projektprofile"),
         ("/connect", "[models|test|github|ssh HOST|…|off]", "Verbindung anzeigen, öffnen oder trennen"),
@@ -1803,7 +1804,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login"):
+        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login", "/ssh"):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2402,6 +2403,40 @@ class DGKNApp(App):
         entry = await asyncio.to_thread(vault.read, root, name, password)
         return await vault.restore(root, entry)
 
+    async def ssh_terminal(self, root, target):
+        if not target:
+            active = self.ws.link
+            if active and active.service == "ssh":
+                target = active.target
+            else:
+                target = await self.push_screen_wait(ProfileInput("SSH-Ziel · benutzer@host:port oder Alias"))
+        if not target:
+            return
+        target = target.strip()
+        ssh_client.endpoint(target)
+        decision = security.Decision(allowed=False, danger=True, reasons=[
+            "Du steuerst diese Sitzung selbst. Im Terminal gibt es keine Einzelabfragen für Befehle.",
+            "Fingerabdruck am Server vergleichen. Passwort nur im OpenSSH-Dialog eingeben."])
+        answer = await self.ask_permission("ssh", {}, "SSH-Terminal · " + target,
+                                           "Mit exit zurück zu DGKN. Die Agentenverbindung bleibt unverändert.", decision)
+        if answer == "yes" and self.ws.trusted and self.ws.cwd == root:
+            self.ssh_foreground(root, target)
+            await self.info("SSH-Terminal beendet.")
+
+    def ssh_foreground(self, root, target, check=False):
+        if not self._driver or not self._driver.can_suspend:
+            raise ValueError("Für interaktives OpenSSH DGKN in einem lokalen Terminal starten.")
+        failure = None
+        with self.suspend():
+            try:
+                ssh_client.foreground(root, target, check=check)
+            except KeyboardInterrupt:
+                failure = ValueError("SSH abgebrochen.")
+            except (OSError, ValueError) as exc:
+                failure = exc
+        if failure:
+            raise failure
+
     async def provider_login(self, root, argument):
         provider = connectors.PROVIDERS.get("/" + argument)
         if not provider:
@@ -2439,6 +2474,8 @@ class DGKNApp(App):
                 result = await links.confirmed(self.ws, self, name, json.loads(raw or "{}"))
                 return await self.info("Abgebrochen." if result is None else result)
             link = None
+            if command == "/ssh":
+                return await self.ssh_terminal(root, argument)
             if command == "/login":
                 return await self.provider_login(root, argument)
             if command == "/vault":
@@ -2458,7 +2495,7 @@ class DGKNApp(App):
                 return await self.info("Tool-Test bestanden · kein Werkzeug ausgeführt." if passed else
                                        "Kein gültiger Testaufruf. Nutze /call oder /connect models.")
             elif argument == "ssh":
-                alias = await self.push_screen_wait(ProfileInput("SSH-Host oder Alias aus ~/.ssh/config · kein Passwort"))
+                alias = await self.push_screen_wait(ProfileInput("SSH-Ziel · benutzer@host:port oder Alias · kein Passwort"))
                 if not alias:
                     return
                 argument = "ssh " + alias.strip()
@@ -2474,7 +2511,11 @@ class DGKNApp(App):
             else:
                 link = link or await links.prepare(root, argument)
                 reasons = ["Gilt für diese Sitzung und diesen Projektordner. Jeder Werkzeugaufruf fragt erneut."]
-                if link.provider:
+                check_ssh = link.service == "ssh" and ssh_client.direct(link.target)
+                if check_ssh:
+                    reasons.append("OpenSSH prüft die Schlüsselanmeldung mit dem Befehl true. "
+                                   "Fingerabdruck vor dem Bestätigen direkt am Server vergleichen.")
+                elif link.provider:
                     reasons.append("Zugriff mit der Anbieter-CLI durch Abruf offener Issues prüfen.")
                 elif link.service:
                     reasons.append("Dienst für diese Sitzung auswählen. Verbindungstest beim ersten Aufruf.")
@@ -2490,6 +2531,8 @@ class DGKNApp(App):
                 if not self.ws.trusted or root != self.ws.cwd:
                     raise ValueError("Projekt geändert.")
                 try:
+                    if check_ssh:
+                        self.ssh_foreground(root, link.target, check=True)
                     await links.activate(link)
                 except ValueError:
                     if link.provider:
@@ -2498,7 +2541,7 @@ class DGKNApp(App):
                 if not self.ws.trusted or root != self.ws.cwd:
                     raise ValueError("Projekt geändert.")
                 self.ws.link = link
-                await self.info(("Ausgewählt · " if link.service else "Verbunden · ") + link.summary())
+                await self.info(("Ausgewählt · " if link.service and not check_ssh else "Verbunden · ") + link.summary())
                 if not self.agent or not self.agent.connector_ready:
                     await self.info("Manuell mit /call. Der Agent braucht lokales Tool Calling · /connect models")
                     if self.agent or self.models_cache:
@@ -2527,10 +2570,10 @@ class DGKNApp(App):
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
             arg = line[len(cmd):].strip()
             self.agent_worker = self.launch_agents(arg) if cmd == "/agents" else self.knowledge_command(cmd, arg)
-        elif cmd in ("/connect", "/call", "/vault", "/login", "/brief", "/github", "/gitlab"):
+        elif cmd in ("/connect", "/call", "/vault", "/login", "/ssh", "/brief", "/github", "/gitlab"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
-            if cmd in ("/connect", "/call", "/vault", "/login"):
+            if cmd in ("/connect", "/call", "/vault", "/login", "/ssh"):
                 self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call", command=cmd)
             elif cmd == "/github" and args and args[0] in publish.ACTIONS:
                 self.agent_worker = self.connection(" ".join(args), write=True)

@@ -331,7 +331,7 @@ Die Slash-Befehle funktionieren weiterhin.
 | „Zeig mir GitHub Issue 42“ | Prüfe `/github issue 42` und drücke Enter. F5 öffnet die Ergebnisse. |
 | „Erstelle einen GitHub-Branch feature/login“ | Zeigt vor dem lokalen Branchwechsel die Git-Aktion zur Freigabe. |
 | „GitHub Commit Login testen“, „Pushe auf GitHub“, „GitHub PR nach main Login testen“ | Übernimm jeweils den vorgeschlagenen Befehl mit Enter und prüfe die separate Freigabe. |
-| „SSH verbinden“ oder „Verbinde mich per SSH mit mein-pi“ | Fragt bei Bedarf nach einem Host oder Alias und wählt ihn nach Freigabe aus. |
+| „SSH verbinden“ oder „Verbinde mich per SSH mit mein-pi“ | Fragt bei Bedarf nach Benutzer@Host:Port oder Alias und wählt ihn nach Freigabe aus. |
 | „Zeig mir den SSH-Status“, „SSH Speicher“, „SSH Dienste“ | Fragt nach Freigabe das aktive SSH-Ziel ab. |
 | „Verbindung trennen“ | `/connect off` entfernt die Auswahl. Die Anmeldung beim Anbieter bleibt bestehen. |
 
@@ -375,7 +375,7 @@ Ein abweichendes GitHub-Repository oder geänderter MCP-Startbefehl stoppt den V
   Tokens, SSH-Schlüssel und Passphrasen gehören nicht ins Profil. Bei SSH
   bleibt der Alias an deine aktuelle OpenSSH-Konfiguration gebunden. Prüfe
   Änderungen dort und verifiziere den Hostschlüssel vor dem ersten Zugriff.
-  DGKN nutzt Public-Key-Anmeldung und deaktiviert die Wiederverwendung
+  Der Agent nutzt Public-Key-Anmeldung und deaktiviert die Wiederverwendung
   vorhandener SSH-Steuerverbindungen, lokale Befehle und Portweiterleitungen.
 - Nutze für Anbieter-CLIs einen funktionierenden Betriebssystem-Schlüsselbund.
   Manche CLIs können ohne ihn Tokens im Klartext ablegen. Prüfe die gewählte
@@ -417,6 +417,53 @@ Sitzungen oder HTTP-MCP-Endpunkte. SQLite verwendet den mitgelieferten
 MCP-Server. Er öffnet eine vorhandene Projektdatei lesend und bietet
 Tabellen, Spalten und Stichproben bis 20 Zeilen an.
 
+### Eigenen Server oder Raspberry Pi per SSH verbinden
+
+Starte DGKN auf einem Rechner, von dem aus der SSH-Port des Servers erreichbar
+ist, zum Beispiel im Heimnetz oder per VPN. Auf dem Server muss ein SSH-Dienst
+laufen. Die Beispiele verwenden eine fiktive lokale Adresse. Ersetze Benutzer,
+IP und Port durch deine Werte.
+
+**Selbst im Server-Terminal arbeiten** geht auch ohne KI-Modell. Schreibe
+„Öffne SSH-Terminal für pi@192.168.1.12:2222“ oder gib
+`/ssh pi@192.168.1.12:2222` ein. Nach deiner Freigabe übergibt DGKN das Terminal
+an OpenSSH. Bei der ersten Verbindung den angezeigten SHA256-Fingerabdruck
+über eine unabhängige Quelle vergleichen. Auf einem Linux-Server kannst du
+z. B. direkt an der Konsole für einen ED25519-Hostschlüssel
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` ausführen.
+Bei Abweichungen abbrechen und die Ursache prüfen.
+
+Falls der Server Passwortanmeldung zulässt, gib dein Passwort nur bei der
+OpenSSH-Abfrage ein. Im Terminal führst du Befehle selbst aus, ohne weitere
+DGKN-Freigaben. DGKN übergibt diese Sitzung keinem Modell. Mit `exit` kommst
+du zurück. `/ssh` ohne Argument verwendet das aktive SSH-Ziel oder fragt danach.
+
+**Den Agenten einzelne Aufgaben erledigen lassen** setzt einen auf dem Server
+zugelassenen SSH-Schlüssel voraus. Lade passphrasegeschützte Schlüssel vorab
+in deinen lokalen SSH-Agenten. Beispiel für den Chat:
+
+```text
+Verbinde mich per SSH mit 192.168.1.12 als pi auf Port 2222
+Zeig mir den SSH-Status
+SSH Speicher
+Speichere Verbindung als heimserver
+```
+
+Der erste Satz entspricht `/connect ssh pi@192.168.1.12:2222`. DGKN prüft nach
+Freigabe die Anmeldung mit dem Unix-Befehl `true`. Jeder weitere Zugriff baut
+eine eigene SSH-Verbindung auf und erfordert eine Freigabe. Mit „Öffne Profil
+heimserver“ kannst du die Zielauswahl später erneut laden. Das Profil enthält
+keine SSH-Anmeldedaten. Eine interaktive Passwortanmeldung gilt nur für die
+jeweilige Terminalsitzung.
+
+IPv6-Adressen stehen in Klammern, z. B. `pi@[fd00::12]:2222`. Direkte Ziele
+mit IP, Benutzer oder Port verwenden OpenSSH ohne lokale SSH-Konfigurationsdateien.
+Ohne Port gilt 22, ohne Benutzer der lokale Benutzername. Für eigene Schlüsselpfade
+oder Sprungserver nutze einen vertrauenswürdigen Alias wie `/connect ssh mein-pi`.
+Hier greift deine OpenSSH-Konfiguration. Der erste Werkzeugaufruf prüft den
+Zugriff und verlangt einen bekannten Hostschlüssel. Bei Bedarf vorher mit
+`/ssh mein-pi` interaktiv prüfen.
+
 ### Docker, SSH, Datenbanken, Browser und Projektgeräte
 
 Für PostgreSQL, MySQL und den Browser installiere die Dienst-Erweiterungen.
@@ -438,9 +485,9 @@ python -m playwright install chromium
 - Docker braucht die Docker-CLI und Zugriff auf den verwendeten Docker-Kontext.
   `start`, `stop`, `restart`, `compose_up` und `compose_stop` ändern laufende Dienste.
   Compose verwendet das aktuelle Projekt und kann Projektcode starten.
-- SSH verwendet OpenSSH, bekannte Hostschlüssel und vorhandene Schlüsselauthentifizierung.
-  Nutze einen Alias aus `~/.ssh/config`. Dienstaktionen setzen systemd und
-  passende Benutzerrechte voraus. Es gibt keinen interaktiven Passwortdialog.
+- SSH-Werkzeuge verwenden OpenSSH mit bekanntem Hostschlüssel und Schlüsselanmeldung.
+  Dienstaktionen setzen systemd und passende Benutzerrechte voraus.
+  Das separate Terminal `/ssh` unterstützt auch Passwortanmeldung.
 - PostgreSQL verwendet `DGKN_POSTGRES_DSN`, MySQL `DGKN_MYSQL_JSON` mit
   `host`, `user`, `password`, `database` und optional `port` und `ssl`.
   Verwende Lesekonten. Die Abfragen nutzen schreibgeschützte Transaktionen,

@@ -130,7 +130,7 @@ def has_secret(text):
     """Catch common credential pastes before history, UI echo or inference."""
     return bool(re.search(
         r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|glpat-|xox[baprs]-)[\w-]{8,}"
-        r"|[a-z][\w+.-]*://[^/\s:@]+:[^/\s@]+@|\bBearer\s+[\w.-]{10,}"
+        r"|(?:^|\s)[\w.-]+:[^\s@]+@[^\s]+|[a-z][\w+.-]*://[^/\s:@]+:[^/\s@]+@|\bBearer\s+[\w.-]{10,}"
         r"|\b(?:password|passwort|passphrase|token|api[_ -]?key|gh_token|github_token)"
         r"[\"']?\s*(?:[:=]|ist\b)\s*\S+", text, re.I))
 
@@ -175,6 +175,20 @@ def connection(text):
     if m:
         action = "commit " + m[1] if m[1] else f"pr-create {m[2]} {m[3]}"
         return Match("/github " + action, "GitHub-Aktion prüfen und freigeben", True)
+    if re.fullmatch(r"(?:öffne |starte )?(?:das )?ssh[ -]terminal", t, re.I):
+        return Match("/ssh", "interaktive OpenSSH-Sitzung")
+    m = re.fullmatch(r"(?:öffne |starte )?(?:das )?ssh[ -]terminal (?:für |mit )?(\S+)", t, re.I)
+    if m:
+        return Match("/ssh " + m[1], "interaktive OpenSSH-Sitzung")
+    m = re.fullmatch(r"(?:verbinde (?:mich )?(?:per |über )?ssh (?:mit )?|"
+                     r"verbinde (?:mich )?mit )(\S+)(?: als ([\w.-]+))?(?: (?:auf )?port (\d+))?(?: per ssh)?", t, re.I)
+    if m and m[1].lower() not in ("nicht", "nie", "nichts") and (
+            "ssh " in t.lower() or t.lower().endswith(" per ssh")):
+        dest = (m[2] + "@" if m[2] else "") + m[1] + (":" + m[3] if m[3] else "")
+        return Match("/connect ssh " + dest, "SSH-Ziel prüfen")
+    m = re.fullmatch(r"(?:mich )?(?:per |über )?ssh (?:mit )?([\w.\[\]:@-]+) verbinden", t, re.I)
+    if m and m[1].lower() not in ("nicht", "nie", "nichts"):
+        return Match("/connect ssh " + m[1], "SSH-Ziel prüfen")
     prefix = r"(?:mich )?(?:(?:mit|per|über) )?"
     service = r"(github|gitlab|docker|postgres|mysql|discord|slack|hardware|ssh|mcp|sqlite|jira|browser)"
     target = r"(?: (?:mit )?([a-z0-9][a-z0-9._-]{0,100}|https?://[^\s]+|[\w./-]+\.db))?"

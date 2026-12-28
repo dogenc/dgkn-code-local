@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import config, connectors, devices, session, tools
+from . import config, connectors, devices, session, ssh_client, tools
 
 CATALOG = {
     "docker": {"containers": "{}", "logs": "container", "start": "container", "stop": "container",
@@ -33,8 +33,7 @@ MUTATING = {"start", "stop", "restart", "compose_up", "compose_stop", "bind", "b
 
 def validate_target(kind, target):
     if kind == "ssh":
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}", target):
-            raise ValueError("SSH-Host oder Alias aus ~/.ssh/config angeben.")
+        ssh_client.endpoint(target)
     elif kind == "browser":
         url = urlsplit(target)
         if (url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1")
@@ -107,9 +106,7 @@ def ssh(root, target, action, args):
     cmd = commands[action]
     if "unit" in args:
         cmd += " " + args["unit"]
-    return process(root, "ssh", ["-T", "-x", "-a", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
-                                 "-oClearAllForwardings=yes", "-oControlPath=none", "-oPermitLocalCommand=no",
-                                 "-oPreferredAuthentications=publickey", "-oConnectTimeout=8", target, cmd])
+    return process(root, "ssh", [*ssh_client.arguments(target), cmd])
 
 
 def database(kind, action, args):
