@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="72" height="24" viewBox="0 0 72 24" role="img" aria-label="Logs">
+<svg xmlns="http://www.w3.org/2000/svg" width="61" height="24" viewBox="0 0 61 24" role="img" aria-label="Logs">
   <title>Logs</title>
-  <rect width="72" height="24" rx="4" fill="#132336"/>
-  <path fill="#9ebcff" d="M28 0H68q4 0 4 4v16q0 4-4 4H28Z"/>
-  <path d="M6 4h16v16H6ZM9 8h2m3 0h5M9 12h2m3 0h5M9 16h2m3 0h5" fill="none" stroke="#9ebcff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="50" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Logs</text>
+  <rect x=".5" y=".5" width="60" height="23" rx="6" fill="#172131" stroke="#344258" stroke-opacity="1"/>
+  <g transform="translate(3.5 3) scale(.75)"><path d="M6 4h16v16H6ZM9 8h2m3 0h5M9 12h2m3 0h5M9 16h2m3 0h5" fill="none" stroke="#b7c5d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="26" y="16" fill="#dce4ef" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="normal">Logs</text>
 </svg>

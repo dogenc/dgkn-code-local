@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="140" height="24" viewBox="0 0 140 24" role="img" aria-label="Home Assistant">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="24" viewBox="0 0 128 24" role="img" aria-label="Home Assistant">
   <title>Home Assistant</title>
-  <rect width="140" height="24" rx="4" fill="#132336"/>
-  <path fill="#ffb889" d="M28 0H136q4 0 4 4v16q0 4-4 4H28Z"/>
-  <path d="M5 11l9-8 9 8v9H5ZM14 20V9m0 7 5-4m-5 5-5-4m0-1v1m10-2v1" fill="none" stroke="#ffb889" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="84" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Home Assistant</text>
+  <rect x=".5" y=".5" width="127" height="23" rx="6" fill="#172131" stroke="#344258" stroke-opacity="1"/>
+  <g transform="translate(3.5 3) scale(.75)"><path d="M5 11l9-8 9 8v9H5ZM14 20V9m0 7 5-4m-5 5-5-4m0-1v1m10-2v1" fill="none" stroke="#b7c5d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="26" y="16" fill="#dce4ef" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="normal">Home Assistant</text>
 </svg>

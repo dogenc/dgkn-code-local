@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="24" viewBox="0 0 128 24" role="img" aria-label="Python 3.10+">
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="24" viewBox="0 0 114 24" role="img" aria-label="Python 3.10+">
   <title>Python 3.10+</title>
-  <rect width="128" height="24" rx="4" fill="#132336"/>
-  <path fill="#ffe198" d="M28 0H124q4 0 4 4v16q0 4-4 4H28Z"/>
-  <path d="M10 8l-4 4 4 4m8-8 4 4-4 4m-2-11-4 14" stroke="#ffe198" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <text x="78" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Python 3.10+</text>
+  <rect x=".5" y=".5" width="113" height="23" rx="6" fill="#172131" stroke="#344258" stroke-opacity="1"/>
+  <g transform="translate(3.5 3) scale(.75)"><path d="M10 8l-4 4 4 4m8-8 4 4-4 4m-2-11-4 14" stroke="#b7c5d9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+  <text x="26" y="16" fill="#dce4ef" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="normal">Python 3.10+</text>
 </svg>

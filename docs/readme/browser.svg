@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="92" height="24" viewBox="0 0 92 24" role="img" aria-label="Browser">
+<svg xmlns="http://www.w3.org/2000/svg" width="81" height="24" viewBox="0 0 81 24" role="img" aria-label="Browser">
   <title>Browser</title>
-  <rect width="92" height="24" rx="4" fill="#132336"/>
-  <path fill="#89edb9" d="M28 0H88q4 0 4 4v16q0 4-4 4H28Z"/>
-  <path d="M4 5h20v14H4ZM4 9h20M7 7h.2M10 7h.2m4 7 2-2-2-2m-3 0-2 2 2 2" fill="none" stroke="#89edb9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="60" y="16" fill="#091624" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle">Browser</text>
+  <rect x=".5" y=".5" width="80" height="23" rx="6" fill="#172131" stroke="#344258" stroke-opacity="1"/>
+  <g transform="translate(3.5 3) scale(.75)"><path d="M4 5h20v14H4ZM4 9h20M7 7h.2M10 7h.2m4 7 2-2-2-2m-3 0-2 2 2 2" fill="none" stroke="#b7c5d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="26" y="16" fill="#dce4ef" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="normal">Browser</text>
 </svg>

@@ -6,11 +6,67 @@
   <a href="#installation"><img src="docs/readme/windows.svg" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg" height="24" alt="Python 3.10+"></a>
   <a href="LICENSE"><img src="docs/readme/license.svg" height="24" alt="DGKN Name Preservation License 1.0"></a>
+</p>
+
+<p align="center">
+  <a href="#agentenarbeit-mit-drei-modellplätzen"><img src="docs/readme/agenten.svg" height="24" alt="Agenten"></a>
+  <a href="#skills-und-plugins"><img src="docs/readme/skills.svg" height="24" alt="Skills"></a>
+  <a href="#eigene-mcp-server"><img src="docs/readme/mcp.svg" height="24" alt="MCP"></a>
+  <a href="#automatische-modellwahl"><img src="docs/readme/modellwahl.svg" height="24" alt="Modellwahl"></a>
+  <a href="#lokales-projektwissen"><img src="docs/readme/wissen.svg" height="24" alt="Wissen"></a>
+  <a href="#modellkontext-f3"><img src="docs/readme/kontext.svg" height="24" alt="Kontext"></a>
+  <a href="#sitzungen-fortsetzen"><img src="docs/readme/sitzungen.svg" height="24" alt="Sitzungen"></a>
+  <a href="#verschlüsselte-verbindungsprofile"><img src="docs/readme/tresor.svg" height="24" alt="Tresor"></a>
+  <br>
+  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/vision.svg" height="24" alt="Vision"></a>
+  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/kamera.svg" height="24" alt="Kamera"></a>
+  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/desktop.svg" height="24" alt="Desktop"></a>
+  <a href="#dashboard-im-vergleich"><img src="docs/readme/gpu-ram.svg" height="24" alt="GPU + RAM"></a>
+  <a href="#wlan-bluetooth-und-android"><img src="docs/readme/hardware.svg" height="24" alt="Hardware"></a>
+  <a href="#programme-installieren-und-dateien-entfernen"><img src="docs/readme/winget.svg" height="24" alt="WinGet"></a>
+  <a href="#tools-des-agenten"><img src="docs/readme/powershell.svg" height="24" alt="PowerShell"></a>
+  <br>
+  <a href="#github-und-gitlab-verbinden"><img src="docs/readme/github.svg" height="24" alt="GitHub"></a>
+  <a href="#github-und-gitlab-verbinden"><img src="docs/readme/gitlab.svg" height="24" alt="GitLab"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/docker.svg" height="24" alt="Docker"></a>
+  <a href="#eigenen-server-oder-raspberry-pi-per-ssh-verbinden"><img src="docs/readme/ssh.svg" height="24" alt="SSH"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/browser.svg" height="24" alt="Browser"></a>
+  <a href="#tools-des-agenten"><img src="docs/readme/web.svg" height="24" alt="Web"></a>
+  <a href="#slack-discord-und-jira"><img src="docs/readme/slack.svg" height="24" alt="Slack"></a>
+  <a href="#slack-discord-und-jira"><img src="docs/readme/discord.svg" height="24" alt="Discord"></a>
+  <a href="#slack-discord-und-jira"><img src="docs/readme/jira.svg" height="24" alt="Jira"></a>
+  <br>
+  <a href="#konnektoren-und-mcp"><img src="docs/readme/sqlite.svg" height="24" alt="SQLite"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/postgresql.svg" height="24" alt="PostgreSQL"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/mysql.svg" height="24" alt="MySQL"></a>
+  <a href="#git-vor-dem-commit-prüfen"><img src="docs/readme/git.svg" height="24" alt="Git"></a>
+  <a href="#branch-commit-push-und-pull-request"><img src="docs/readme/pull-requests.svg" height="24" alt="Pull Requests"></a>
+  <a href="#git-vor-dem-commit-prüfen"><img src="docs/readme/code-review.svg" height="24" alt="Code-Review"></a>
+  <a href="#aufgabenergebnis-f4"><img src="docs/readme/diffs.svg" height="24" alt="Diffs"></a>
+  <br>
+  <a href="#aufgabenergebnis-f4"><img src="docs/readme/tests.svg" height="24" alt="Tests"></a>
+  <a href="#änderungen-rückgängig-machen"><img src="docs/readme/undo.svg" height="24" alt="Undo"></a>
+  <a href="#agententeam-jobs-und-checkpoints"><img src="docs/readme/jobs.svg" height="24" alt="Jobs"></a>
+  <a href="#live-logs-und-übergabe-an-den-hauptagenten"><img src="docs/readme/logs.svg" height="24" alt="Logs"></a>
+  <a href="#entwürfe-testen-und-übernehmen"><img src="docs/readme/entwuerfe.svg" height="24" alt="Entwürfe"></a>
+  <a href="#terminal-und-pipelines"><img src="docs/readme/pipelines.svg" height="24" alt="Pipelines"></a>
+  <a href="#einen-fehler-untersuchen"><img src="docs/readme/fehleranalyse.svg" height="24" alt="Fehleranalyse"></a>
+  <a href="#geräte-plugins"><img src="docs/readme/plugins.svg" height="24" alt="Plugins"></a>
   <br>
   <a href="#android-per-usb-oder-wlan"><img src="docs/readme/adb.svg" height="24" alt="ADB"></a>
   <a href="#wlan-wechseln"><img src="docs/readme/wlan.svg" height="24" alt="WLAN"></a>
+  <a href="#bluetooth-low-energy"><img src="docs/readme/bluetooth.svg" height="24" alt="Bluetooth"></a>
+  <a href="#usb-und-esp-live-erkennen"><img src="docs/readme/usb.svg" height="24" alt="USB"></a>
   <a href="#usb-und-esp-live-erkennen"><img src="docs/readme/esp.svg" height="24" alt="ESP"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/arduino.svg" height="24" alt="Arduino"></a>
+  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/platformio.svg" height="24" alt="PlatformIO"></a>
+  <a href="#eigenen-server-oder-raspberry-pi-per-ssh-verbinden"><img src="docs/readme/raspberry-pi.svg" height="24" alt="Raspberry Pi"></a>
+  <br>
+  <a href="#fernseher-und-elektronik"><img src="docs/readme/tv.svg" height="24" alt="TV"></a>
+  <a href="#fernseher-und-elektronik"><img src="docs/readme/home-assistant.svg" height="24" alt="Home Assistant"></a>
+  <a href="#fernseher-und-elektronik"><img src="docs/readme/sensoren.svg" height="24" alt="Sensoren"></a>
   <a href="#auto-lesen"><img src="docs/readme/auto.svg" height="24" alt="Auto"></a>
+  <a href="#passive-live-werte"><img src="docs/readme/obd.svg" height="24" alt="OBD"></a>
 </p>
 
 <p align="center">
@@ -97,74 +153,6 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Lizenz](#lizenz)
 
 ## Highlights
-
-<p align="center">
-  <strong>Lokale KI und Arbeitsumgebung</strong><br>
-  <a href="#agentenarbeit-mit-drei-modellplätzen"><img src="docs/readme/agenten.svg" height="24" alt="Agenten"></a>
-  <a href="#skills-und-plugins"><img src="docs/readme/skills.svg" height="24" alt="Skills"></a>
-  <a href="#eigene-mcp-server"><img src="docs/readme/mcp.svg" height="24" alt="MCP"></a>
-  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/vision.svg" height="24" alt="Vision"></a>
-  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/kamera.svg" height="24" alt="Kamera"></a>
-  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/desktop.svg" height="24" alt="Desktop"></a>
-  <br>
-  <a href="#automatische-modellwahl"><img src="docs/readme/modellwahl.svg" height="24" alt="Modellwahl"></a>
-  <a href="#lokales-projektwissen"><img src="docs/readme/wissen.svg" height="24" alt="Wissen"></a>
-  <a href="#modellkontext-f3"><img src="docs/readme/kontext.svg" height="24" alt="Kontext"></a>
-  <a href="#sitzungen-fortsetzen"><img src="docs/readme/sitzungen.svg" height="24" alt="Sitzungen"></a>
-  <a href="#dashboard-im-vergleich"><img src="docs/readme/gpu-ram.svg" height="24" alt="GPU + RAM"></a>
-  <a href="#verschlüsselte-verbindungsprofile"><img src="docs/readme/tresor.svg" height="24" alt="Tresor"></a>
-</p>
-
-<p align="center">
-  <strong>Entwicklung und Dienste</strong><br>
-  <a href="#github-und-gitlab-verbinden"><img src="docs/readme/github.svg" height="24" alt="GitHub"></a>
-  <a href="#github-und-gitlab-verbinden"><img src="docs/readme/gitlab.svg" height="24" alt="GitLab"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/docker.svg" height="24" alt="Docker"></a>
-  <a href="#eigenen-server-oder-raspberry-pi-per-ssh-verbinden"><img src="docs/readme/ssh.svg" height="24" alt="SSH"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/browser.svg" height="24" alt="Browser"></a>
-  <a href="#tools-des-agenten"><img src="docs/readme/web.svg" height="24" alt="Web"></a>
-  <br>
-  <a href="#konnektoren-und-mcp"><img src="docs/readme/sqlite.svg" height="24" alt="SQLite"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/postgresql.svg" height="24" alt="PostgreSQL"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/mysql.svg" height="24" alt="MySQL"></a>
-  <a href="#slack-discord-und-jira"><img src="docs/readme/slack.svg" height="24" alt="Slack"></a>
-  <a href="#slack-discord-und-jira"><img src="docs/readme/discord.svg" height="24" alt="Discord"></a>
-  <a href="#slack-discord-und-jira"><img src="docs/readme/jira.svg" height="24" alt="Jira"></a>
-</p>
-
-<p align="center">
-  <strong>Geräte und System</strong><br>
-  <a href="#bluetooth-low-energy"><img src="docs/readme/bluetooth.svg" height="24" alt="Bluetooth"></a>
-  <a href="#usb-und-esp-live-erkennen"><img src="docs/readme/usb.svg" height="24" alt="USB"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/arduino.svg" height="24" alt="Arduino"></a>
-  <a href="#docker-ssh-datenbanken-browser-und-projektgeräte"><img src="docs/readme/platformio.svg" height="24" alt="PlatformIO"></a>
-  <a href="#eigenen-server-oder-raspberry-pi-per-ssh-verbinden"><img src="docs/readme/raspberry-pi.svg" height="24" alt="Raspberry Pi"></a>
-  <a href="#fernseher-und-elektronik"><img src="docs/readme/tv.svg" height="24" alt="TV"></a>
-  <br>
-  <a href="#fernseher-und-elektronik"><img src="docs/readme/home-assistant.svg" height="24" alt="Home Assistant"></a>
-  <a href="#fernseher-und-elektronik"><img src="docs/readme/sensoren.svg" height="24" alt="Sensoren"></a>
-  <a href="#passive-live-werte"><img src="docs/readme/obd.svg" height="24" alt="OBD"></a>
-  <a href="#programme-installieren-und-dateien-entfernen"><img src="docs/readme/winget.svg" height="24" alt="WinGet"></a>
-  <a href="#tools-des-agenten"><img src="docs/readme/powershell.svg" height="24" alt="PowerShell"></a>
-  <a href="#wlan-bluetooth-und-android"><img src="docs/readme/hardware.svg" height="24" alt="Hardware"></a>
-</p>
-
-<p align="center">
-  <strong>Code und Qualität</strong><br>
-  <a href="#git-vor-dem-commit-prüfen"><img src="docs/readme/git.svg" height="24" alt="Git"></a>
-  <a href="#branch-commit-push-und-pull-request"><img src="docs/readme/pull-requests.svg" height="24" alt="Pull Requests"></a>
-  <a href="#git-vor-dem-commit-prüfen"><img src="docs/readme/code-review.svg" height="24" alt="Code-Review"></a>
-  <a href="#aufgabenergebnis-f4"><img src="docs/readme/diffs.svg" height="24" alt="Diffs"></a>
-  <a href="#aufgabenergebnis-f4"><img src="docs/readme/tests.svg" height="24" alt="Tests"></a>
-  <a href="#änderungen-rückgängig-machen"><img src="docs/readme/undo.svg" height="24" alt="Undo"></a>
-  <br>
-  <a href="#agententeam-jobs-und-checkpoints"><img src="docs/readme/jobs.svg" height="24" alt="Jobs"></a>
-  <a href="#live-logs-und-übergabe-an-den-hauptagenten"><img src="docs/readme/logs.svg" height="24" alt="Logs"></a>
-  <a href="#entwürfe-testen-und-übernehmen"><img src="docs/readme/entwuerfe.svg" height="24" alt="Entwürfe"></a>
-  <a href="#terminal-und-pipelines"><img src="docs/readme/pipelines.svg" height="24" alt="Pipelines"></a>
-  <a href="#einen-fehler-untersuchen"><img src="docs/readme/fehleranalyse.svg" height="24" alt="Fehleranalyse"></a>
-  <a href="#geräte-plugins"><img src="docs/readme/plugins.svg" height="24" alt="Plugins"></a>
-</p>
 
 - **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
 - **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
