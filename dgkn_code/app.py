@@ -1,12 +1,10 @@
 """dgkn Code – Textual-TUI."""
 from __future__ import annotations
 
-import argparse
 import difflib
 import asyncio
 import os
 import re
-import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -28,7 +26,7 @@ from textual.widgets import Button, Collapsible, Input, Markdown, OptionList, St
 from textual.widgets.option_list import Option
 from textual.worker import Worker
 
-from . import config, estimate, hw, intent, security, session, skills, tools
+from . import config, estimate, hw, intent, security, session, skills, terminal, tools
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -50,6 +48,14 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/kontext", "", "Modellkontext ansehen, Ausgaben kürzen und Auszüge merken (F3)"),
         ("/ergebnis", "", "Diffs und Befehlsausgaben der letzten Aufgabe öffnen (F4)"),
         ("/nl", "[an|aus]", "Befehle in normaler Sprache erkennen (z.B. „mach skill x aus“)"),
+    ]),
+    ("Terminal & Git", [
+        ("/map", "[Filter]", "Projektdateien und Symbole mit Zeilennummern suchen"),
+        ("/plan", "<Ziel>", "Änderungen mit der Projektübersicht planen"),
+        ("/review", "[staged]", "Git-Diff prüfen, optional nur vorgemerkte Änderungen"),
+        ("/commit-message", "", "Commit-Text aus vorgemerkten Änderungen entwerfen"),
+        ("/diagnose", "", "Letzte Shell-Ausgabe untersuchen, ohne sie erneut auszuführen"),
+        ("/doctor", "", "Ollama, Modelle und Hardware prüfen"),
     ]),
     ("Skills & Plugins", [
         ("/skills", "", "Installierte Skills anzeigen"),
@@ -1010,6 +1016,7 @@ class DGKNApp(App):
         self.ws = tools.Workspace(cwd)
         self._ports = {}
         self._ports_busy = False
+        self._last_output = ""
         os.chdir(self.ws.cwd)
         self.client = Ollama(self.cfg["host"])
         self.agent: Agent | None = None
@@ -1436,6 +1443,7 @@ class DGKNApp(App):
         if meta.get("effort") in config.EFFORTS:
             self.cfg["effort"] = meta["effort"]
         # Verlauf übernehmen, Systemprompt neu (aktueller Ordner/Skills/Effort)
+        self._last_output = ""
         self.agent.messages = meta["messages"]
         self.agent.refresh_system()
         st = meta.get("stats") or {}
@@ -1642,6 +1650,8 @@ class DGKNApp(App):
 
     async def on_tool_end(self, call_id: str, name: str, result: str, ok: bool) -> None:
         w = self._tool_widgets.pop(call_id, None)
+        if w and w.tool_name == "run_shell" and result.startswith("[exit code"):
+            self._last_output = result
         if w:
             w.finish(result, ok)
         self.phase = "Denkt nach"
@@ -1763,6 +1773,7 @@ class DGKNApp(App):
             w = ToolMsg("run_shell", {"command": command})
             await self._add(w)
             result = await tools.execute(self.ws, "run_shell", {"command": command}, self.cfg)
+            self._last_output = result
             security.audit("user_shell", command=command, cwd=str(self.ws.cwd), result=result[:500])
             w.finish(result, "[exit code 0]" in result[:20])
             if self.agent:
@@ -1791,12 +1802,49 @@ class DGKNApp(App):
             self.save_state()
 
     # ------------------------------------------------------------ Befehle
+    @work(exclusive=True, group="agent")
+    async def run_analysis(self, mode: str, argument: str) -> None:
+        self._set_busy(True, "Analysiert · Lesemodus")
+        try:
+            if mode == "diagnose" and not self._last_output:
+                return await self.error("Noch keine Shell-Ausgabe. Starte zuerst einen Befehl mit !")
+            prompt = argument if mode in ("plan", "map") else ""
+            result = await terminal.run(self.ws.cwd, self.cfg, mode, prompt,
+                                        stdin=self._last_output if mode == "diagnose" else "",
+                                        staged=argument == "staged")
+            label = "commit-message" if mode == "commit" else mode
+            await self.info(f"/{label} {argument} · Lesemodus")
+            if mode in ("map", "doctor", "commit"):
+                await self.info(terminal.render(result))
+            else:
+                await self._add(Markdown(terminal.render(result)))
+        except asyncio.CancelledError:
+            await self.info("Analyse abgebrochen.")
+            raise
+        except terminal.ERRORS as exc:
+            await self.error(str(exc) or "Zeitlimit für die Analyse erreicht.")
+        finally:
+            self._set_busy(False)
+
     async def handle_command(self, line: str) -> None:
         parts = line.split(maxsplit=2)
         cmd, args = parts[0].lower(), parts[1:]
         c = self.cfg
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
+        elif cmd in ("/map", "/review", "/commit-message", "/plan", "/doctor", "/diagnose"):
+            if cmd != "/doctor" and not self.ws.trusted:
+                return await self.error("Arbeitsordner nicht vertraut.")
+            if self.busy:
+                return await self.error("Der Agent arbeitet noch.")
+            if cmd == "/review" and args not in ([], ["staged"]):
+                return await self.error("/review oder /review staged")
+            if cmd == "/plan" and not args:
+                return await self.error("/plan <Ziel>")
+            if cmd in ("/doctor", "/diagnose", "/commit-message") and args:
+                return await self.error(f"{cmd} erwartet keine Argumente.")
+            mode = "commit" if cmd == "/commit-message" else cmd[1:]
+            self.agent_worker = self.run_analysis(mode, " ".join(args))
         elif cmd == "/ports":
             if not self.ws.trusted:
                 return await self.error("Arbeitsordner nicht vertraut.")
@@ -2390,6 +2438,7 @@ class DGKNApp(App):
         self.save_state()                 # Stand des alten Ordners sichern
         self._ports = {}
         self.ws.device_snapshot.clear()
+        self._last_output = ""
         self.ws.cwd = target
         self.ws.trusted = trusted
         os.chdir(target)
@@ -2446,6 +2495,7 @@ class DGKNApp(App):
         if self.busy:
             return
         await self.log_view.remove_children()
+        self._last_output = ""
         if self.agent:
             self.agent.reset()
             self.agent.stats = Stats(ctx_used=self.agent.estimate_tokens())
@@ -2460,16 +2510,7 @@ class DGKNApp(App):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="dgkn", description="dgkn Code – Coding-Agent für Ollama")
-    ap.add_argument("path", nargs="?", default=".", help="Arbeitsverzeichnis (Standard: aktueller Ordner)")
-    ap.add_argument("-m", "--model", help="Ollama-Modell (Teilname reicht)")
-    ap.add_argument("--no-intro", action="store_true", help="Start-Intro (Matrix-Regen) überspringen")
-    ap.add_argument("--version", action="version", version=f"dgkn Code v{config.VERSION}")
-    a = ap.parse_args()
-    cwd = Path(a.path).expanduser().resolve()
-    if not cwd.is_dir():
-        sys.exit(f"Ordner nicht gefunden: {cwd}")
-    DGKNApp(cwd, a.model, no_intro=a.no_intro).run()
+    terminal.main()
 
 
 if __name__ == "__main__":

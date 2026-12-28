@@ -46,6 +46,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
 - [Start](#start)
+- [Terminal und Pipelines](#terminal-und-pipelines)
 - [Bedienung](#bedienung)
 - [Kopfzeile und Intro](#kopfzeile-und-intro)
 - [Dashboard (F2)](#dashboard-f2-oder-dash-einaus)
@@ -65,6 +66,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Terminal und Pipelines](#terminal-und-pipelines)** für Fehlerdiagnosen, Projektübersichten, Git-Reviews und JSON-Ausgabe.
 - **[Geräte erkennen und steuern](#geräte-erkennen-und-steuern)** mit Änderungsvergleich und Freigabe pro Aktion.
 - **100 % lokal:** läuft mit Ollama-Modellen auf deinem Rechner, auch ohne Internet.
 - **Echte Werkzeuge:** Dateien lesen, schreiben und editieren, `glob`/`grep`, PowerShell-Befehle,
@@ -210,6 +212,97 @@ dgkn --no-intro      # Matrix-Intro beim Start überspringen
 ```
 
 Am besten in **Windows Terminal** (Truecolor, Unicode).
+
+## Terminal und Pipelines
+
+Mit den folgenden Befehlen bekommst du direkt eine Antwort im Terminal. DGKN öffnet dafür
+keine interaktive Sitzung. Ohne Zusatzoptionen startet `dgkn` weiterhin die gewohnte Oberfläche.
+
+### Einen Fehler untersuchen
+
+```powershell
+python -m pytest -q 2>&1 | dgkn --diagnose
+npm run build 2>&1 | dgkn -p "Welche Änderung behebt diesen Buildfehler?"
+```
+
+`2>&1` nimmt auch die Fehlerausgabe mit. Bei langen Logs behält `--diagnose` bevorzugt die
+erste erkannte Fehlerstelle und das Ende mit der Zusammenfassung. Die Zeilennummern beziehen
+sich auf die ursprüngliche Eingabe. DGKN kennzeichnet gekürzte Auszüge. In der Oberfläche
+analysiert `/diagnose` die letzte Shell-Ausgabe aus dem aktuellen Projekt, auch nach
+`!python -m pytest -q`. Dabei wird der Befehl kein zweites Mal ausgeführt.
+
+### Projekt verstehen und Änderungen planen
+
+```powershell
+dgkn --map
+dgkn --map run_analysis
+dgkn --plan "Wie ergänze ich eine neue Ansicht im Dashboard?" -f dgkn_code/dashboard.py
+dgkn -p "Welche Fehlerfälle fehlen in den Tests?" -f dgkn_code/project.py -f tests/test_terminal.py
+```
+
+`--map` arbeitet ohne Ollama. Die Übersicht enthält Dateinamen und, soweit erkannt,
+Symbole mit Zeilennummern. Für Python nutzt DGKN den Syntaxbaum, für weitere Sprachen
+einfache Deklarationsmuster. Der Filter sucht in Pfaden und Symbolnamen. Große Projekte
+werden begrenzt (4.000 Dateien, 16 MiB Quelltext, 150 Treffer). Die Anzeige markiert
+unvollständige Übersichten und kürzt lange Symbollisten je Datei.
+
+`--plan` erhält die Übersicht und die ausdrücklich mit `-f` gewählten Dateien.
+`-p` erhält die Frage, gegebenenfalls die Pipe und bis zu zwölf mit `-f` angegebene
+UTF-8-Dateien. Verwende relative Pfade im Projekt. Für einen anderen Projektordner
+steht der Pfad vor dem Befehl, zum Beispiel `dgkn C:\Projekte\shop --map`.
+
+### Git vor dem Commit prüfen
+
+```powershell
+dgkn --review
+dgkn --review --staged
+dgkn --commit-message
+```
+
+`--review` prüft Änderungen an verfolgten Dateien gegenüber dem Git-Index. Mit
+`--staged` prüfst du nur vorgemerkte Änderungen. `--commit-message` entwirft daraus
+einen Commit-Text. Beide verwenden den Diff im gewählten Ordner einschließlich seiner
+Unterordner. Neue Dateien sind erst nach dem Vormerken enthalten. DGKN verändert weder
+Git-Index noch Branch und führt keinen Commit aus.
+
+### Diagnose und Skripte
+
+```powershell
+dgkn --doctor
+dgkn --doctor --json
+$review = dgkn --review --staged --json | ConvertFrom-Json
+if ($review.ok) { $review.answer } else { $review.error }
+```
+
+`--doctor` prüft Ollama und listet Modelle, GPU, Speicher sowie die Verfügbarkeit von
+Git und ADB. Mit `--json` liefert jeder Einmalbefehl ein JSON-Objekt mit `ok` und
+`mode`. Modellantworten enthalten `answer`, `model`, `input_tokens` und `output_tokens`.
+Bei einem gekürzten Diagnose-Log kommt `truncated: true` hinzu. Exitcode 0 bedeutet
+erfolgreiche Ausführung, 1 einen Laufzeitfehler und 2 ungültige Argumente. Der Exitcode
+eines Reviews bewertet nicht die Qualität des Codes. Argumentfehler zeigt die CLI auf stderr.
+
+| In der Oberfläche | Im Terminal |
+|---|---|
+| `/map [Filter]` | `dgkn --map [Filter]` |
+| `/plan Ziel` | `dgkn --plan "Ziel"` |
+| `/review` oder `/review staged` | `dgkn --review` oder `dgkn --review --staged` |
+| `/commit-message` | `dgkn --commit-message` |
+| `/diagnose` | `… 2>&1 \| dgkn --diagnose` |
+| `/doctor` | `dgkn --doctor` |
+
+**Lesemodus.** Diese Analysen geben dem Modell keine Werkzeuge, auch bei aktiviertem
+YOLO. Sie nutzen keinen bisherigen Chatverlauf und werden nicht als neue Agentenrunde
+gespeichert. Die normalen Regeln für Eingabeverlauf und frühere Shell-Ausgaben gelten weiter.
+Für KI-Analysen ist lokales Ollama erforderlich. Bei mehreren Modellen wählt `-m` einen
+Namen oder eindeutigen Teilnamen. Ohne `-m` gilt das gespeicherte Modell oder das einzige
+installierte Modell. Bei fehlendem Tool-Calling funktionieren die Textanalysen weiterhin.
+
+Prüfe Logs und Diffs vorab auf vertrauliche Inhalte. Die Pfadprüfung sperrt bekannte
+sensible Dateinamen wie `.env` bei `-f` und Git-Reviews. Sie erkennt keine eingebetteten
+Geheimnisse. Die Projektübersicht kann auch lokal ignorierte Dateien berücksichtigen.
+Pipes, Diffs und einzelne Dateien sind auf jeweils 256 KiB begrenzt. Zusätzlich gilt
+ein vom Modellkontext abgeleiteter Richtwert. Zu große Anfragen werden mit einem Hinweis
+abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge aus.
 
 ## Bedienung
 
@@ -544,6 +637,8 @@ Code in `dgkn_code/`:
 | `maintenance.py` | WinGet und Papierkorb |
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
+| `terminal.py` | Einmalbefehle, Logdiagnose und JSON-Ausgabe |
+| `project.py` | Projektübersicht, Dateiauswahl und Git-Diffs |
 | `agent.py` | Agenten-Schleife, Tool-Calls, Effort, Schleifen-Schutz |
 | `tools.py` | Werkzeuge: Dateien, Suche, Shell, Web |
 | `skills.py` | Skills & Plugin-Befehle installieren, finden, verwalten |
