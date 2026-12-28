@@ -1,7 +1,7 @@
-![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png)
+![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=1.3.0)
 
 <p align="center">
-  <img src="docs/readme/version.svg" height="24" alt="Aktuelle Version">
+  <img src="docs/readme/version.svg" height="24" alt="Version 1.3.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg" height="24" alt="Python 3.10+"></a>
@@ -12,6 +12,8 @@
   <a href="#installation"><strong>Installation</strong></a> &nbsp;·&nbsp;
   <a href="#bedienung">Bedienung</a> &nbsp;·&nbsp;
   <a href="#was-kann-mein-modell">Modellfähigkeiten</a> &nbsp;·&nbsp;
+  <a href="#konnektoren-und-mcp">Konnektoren</a> &nbsp;·&nbsp;
+  <a href="#eigenen-server-oder-raspberry-pi-per-ssh-verbinden">SSH</a> &nbsp;·&nbsp;
   <a href="#usb-und-esp-live-erkennen">USB &amp; ESP</a> &nbsp;·&nbsp;
   <a href="#sicherheit">Sicherheit</a>
 </p>
@@ -20,23 +22,35 @@ Beschreibe deine Aufgabe im Terminal. **dgkn Code Local** durchsucht dein Projek
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
+**Neu in v1.3.0** · Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
+öffne ein [SSH-Terminal](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
+oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprofile).
+Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
+
+[Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
+
 ## Dashboard im Vergleich
 
 Mit `F2` blendest du das [Hardware-Dashboard](#dashboard-f2-oder-dash-einaus) ein oder aus.
-Die Ansicht passt sich automatisch an die Fenstergröße an. Beide Bilder zeigen simulierte Messwerte.
+Die Ansicht passt sich automatisch an die Fenstergröße an. Die Aufnahmen zeigen die CLI von v1.3.0 mit einem Beispielprojekt, simulierten Hardwarewerten, Modellantworten und Testausgaben.
 
 ### Vollständige Ansicht
 
 Ab **100 Spalten und 28 Zeilen** siehst du links GPU, VRAM, CPU und RAM.
 Rechts kannst du die Kontextlänge einstellen und den Speicherbedarf deines Modells prüfen.
 
-![Vollständiges Dashboard mit GPU-Last, VRAM- und RAM-Balken, Kontextregler und Testbericht](docs/screenshots/main.png?v=514ec2c)
+![Vollständiges Dashboard mit GPU-Last, VRAM- und RAM-Balken, Kontextregler und Testbericht](docs/screenshots/main.png?v=1.3.0)
+
+**Hardware im Detail** · Im Beispiel sind 9,3 von 12 GB Grafikspeicher
+belegt. Davon nutzt Ollama 8,1 GB. Der Arbeitsspeicher liegt bei 13,4 von 32 GB.
+
+![Dashboard-Ausschnitt mit GPU-Auslastung, Temperatur, VRAM, CPU und RAM](docs/screenshots/hardware.png?v=1.3.0)
 
 ### Kompakte Ansicht
 
 In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile sichtbar.
 
-![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM in einer Zeile](docs/screenshots/compact.png)
+![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM in einer Zeile](docs/screenshots/compact.png?v=1.3.0)
 
 ## Inhalt
 
@@ -49,6 +63,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Agentenarbeit mit drei Modellplätzen](#agentenarbeit-mit-drei-modellplätzen)
 - [Lokales Projektwissen](#lokales-projektwissen)
 - [Konnektoren und MCP](#konnektoren-und-mcp)
+  - [Verschlüsselte Verbindungsprofile](#verschlüsselte-verbindungsprofile)
+  - [SSH und Raspberry Pi](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
 - [GitHub und GitLab verbinden](#github-und-gitlab-verbinden)
 - [Agententeam, Jobs und Checkpoints](#agententeam-jobs-und-checkpoints)
 - [Terminal und Pipelines](#terminal-und-pipelines)
@@ -74,8 +90,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
 - **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
 - **[MCP und Konnektoren](#konnektoren-und-mcp)** direkt oder über lokale Modelle nutzen.
-
-- **[GitHub und GitLab](#github-und-gitlab-verbinden)** direkt im Terminal lesen und ausgewählte Issues mit dem lokalen Team analysieren.
+- **[GitHub und GitLab](#github-und-gitlab-verbinden)** direkt im Terminal lesen. Für GitHub kannst du Branches, Commits, Push und Pull Requests einzeln freigeben.
 - **[Änderungen über mehrere Dateien](#änderungen-über-mehrere-dateien)** gemeinsam planen, testen und zurücknehmen.
 - **[Variantenvergleich](#drei-lösungswege-im-vergleich)** mit drei KI-Entwürfen, Testläufen gegen das Original und Fehleranalyse.
 - **[Entwürfe](#entwürfe-testen-und-übernehmen)** vergleichen, vom Team prüfen lassen und in einer Projektkopie testen.
@@ -215,7 +230,22 @@ cd dgkn-code-local
 python -m pip install -e .
 ```
 
-Die Abhängigkeiten (`mcp`, `textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
+Die Abhängigkeiten (`cryptography`, `mcp`, `textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
+
+### Bestehende Installation aktualisieren
+
+Schließe DGKN und öffne das Terminal im geklonten Ordner `dgkn-code-local`.
+Verwende dieselbe Python-Umgebung wie bei der Installation. Prüfe mit
+`git remote get-url origin`, dass das Ziel `dogenc/dgkn-code-local` ist.
+
+```powershell
+git switch main
+git pull --ff-only origin main
+python -m pip install -e .
+dgkn --version
+```
+
+Die Versionsabfrage zeigt `dgkn Code v1.3.0`.
 
 ## Start
 
@@ -241,6 +271,8 @@ Wähle nacheinander mit Pfeiltasten und Enter die Modelle für **Planung**,
 Esc bricht die Auswahl ab. Vor der dritten Bestätigung startet kein Auftrag.
 Die Modelle arbeiten nacheinander, damit der Programmierer den Plan und der Prüfer
 den tatsächlichen Diff erhält. Alle drei laufen über lokales Ollama ohne Shellzugriff.
+
+![Zweiter von drei Schritten im Modellwähler für die Programmierung](docs/screenshots/agents.png?v=1.3.0)
 
 Mit `F5` siehst du Plan, Diff und Kritik. Teste den Entwurf mit `/try ID Befehl`
 und übernimm ihn bei Bedarf mit `/apply ID`. Das funktioniert für eine vorhandene
@@ -342,6 +374,8 @@ Modellwahl bietet DGKN nach dem Verbinden passende Alternativen an. Bei aktiver
 Verbindung berücksichtigt auch `/auto` nur passende Modelle. Bis zur Auswahl
 bleiben `/call` und die direkten Befehle verfügbar. Für normalen Chat mit einem
 ungeeigneten Modell zuerst `/connect off` eingeben.
+
+![Lokale Modellliste mit gemeldetem Tool Calling und Ausschlussgrund](docs/screenshots/models.png?v=1.3.0)
 
 Der optionale Test fordert vom aktiven Modell genau einen strukturierten Aufruf
 mit festem Argument an. Eine Textantwort reicht nicht. Bei ungültiger Antwort
@@ -456,7 +490,9 @@ heimserver“ kannst du die Zielauswahl später erneut laden. Das Profil enthäl
 keine SSH-Anmeldedaten. Eine interaktive Passwortanmeldung gilt nur für die
 jeweilige Terminalsitzung.
 
-IPv6-Adressen stehen in Klammern, z. B. `pi@[fd00::12]:2222`. Direkte Ziele
+![SSH-Freigabe mit Beispieladresse, Port und den verfügbaren Aktionen](docs/screenshots/ssh.png?v=1.3.0)
+
+IPv6-Adressen stehen in eckigen Klammern, z. B. `pi@[fd00::12]:2222`. Direkte Ziele
 mit IP, Benutzer oder Port verwenden OpenSSH ohne lokale SSH-Konfigurationsdateien.
 Ohne Port gilt 22, ohne Benutzer der lokale Benutzername. Für eigene Schlüsselpfade
 oder Sprungserver nutze einen vertrauenswürdigen Alias wie `/connect ssh mein-pi`.
@@ -906,6 +942,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/ssh [BENUTZER@HOST:PORT]` | Interaktives SSH-Terminal öffnen, mit `exit` zurückkehren |
 | `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |
 | `/connect` · `/github` · `/gitlab` | Projektverbindungen prüfen und Daten abrufen |
 | `/brief ID [Ziel]` | Jobauszug mit dem lokalen Team analysieren |
@@ -940,7 +977,7 @@ Tempo und Pfad. `/logo` zeigt das große Pferd.
 Beim Start entsteht der Schriftzug **dgkn Code** aus blauem Matrix-Regen. Das Intro dauert vier
 Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt es sich erneut abspielen.
 
-![Matrix-Intro mit dem dgkn Code-Schriftzug](docs/screenshots/intro.png)
+![Matrix-Intro mit dem dgkn Code-Schriftzug](docs/screenshots/intro.png?v=1.3.0)
 
 ## Dashboard (F2 oder `/dash` ein/aus)
 
@@ -968,7 +1005,7 @@ Vorschau mit Anfang, Ende und erkannten Fehlerstellen. **Übernehmen** ersetzt n
 **Merken** bewahrt die ausgewählte Dateilesung oder Shell-Ausgabe wörtlich bei der nächsten
 Zusammenfassung. **Lösen** hebt die Markierung auf. Während einer Aufgabe ist die Ansicht schreibgeschützt.
 
-![Modellkontext mit Aufteilung und Tool-Ausgabe](docs/screenshots/context.png)
+![Modellkontext mit Aufteilung und Tool-Ausgabe](docs/screenshots/context.png?v=1.3.0)
 
 ## Aufgabenergebnis (F4)
 
@@ -979,7 +1016,7 @@ Ein erkannter Testlauf braucht für „bestanden“ Exitcode 0 und eine passende
 Der Bericht unterscheidet gezielte Läufe vom pytest-Standardlauf und zeigt, wenn nach dem Test
 weitere Änderungen oder Shell-Befehle folgten. Das Kürzen des Modellkontexts erhält die Originalausgabe im Bericht.
 
-![Aufgabenergebnis mit Diffs und Testlauf](docs/screenshots/result.png)
+![Aufgabenergebnis mit Diffs und Testlauf](docs/screenshots/result.png?v=1.3.0)
 
 ## Befehlsmenü (F1)
 
@@ -991,7 +1028,7 @@ dort schaltet **Enter** den markierten Skill an/aus (Menü bleibt offen). Auch �
 In allen Ja/Nein-Dialogen (Bestätigung, Ordner-Vertrauen, Skill aktivieren/installieren) bestätigt **Enter** die
 vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Abbrechen“.
 
-![Durchsuchbares Befehlsmenü mit Gruppen und Beschreibungen](docs/screenshots/command-menu.png)
+![Nach GitHub gefiltertes Befehlsmenü mit Aktionen und Beschreibungen](docs/screenshots/command-menu.png?v=1.3.0)
 
 ## Befehle in normaler Sprache
 
@@ -1151,7 +1188,7 @@ MCP-Server werden separat über die private mcp.json eingerichtet. Plugin-Hooks 
 (dauerhaft, nur diese Sitzung oder nein). Ohne Vertrauen läuft kein einziges Tool, und `DGKN.md` wird nicht geladen.
 Vertrauen gilt auch für Unterordner. Bei Benutzerordner, Laufwerkswurzel oder Systemordnern erscheint eine rote Warnung.
 
-![Bestätigungsdialog mit Diff-Vorschau vor einer Dateiänderung](docs/screenshots/permission.png)
+![Bestätigungsdialog mit Diff-Vorschau vor einer Dateiänderung](docs/screenshots/permission.png?v=1.3.0)
 
 | Aktion | Normal | YOLO (`/yolo`) |
 |---|---|---|
@@ -1286,6 +1323,7 @@ Liegt eine `DGKN.md` (oder `AGENTS.md`/`CLAUDE.md`) im Arbeitsordner, wird sie a
 - Eingabeverlauf: `%USERPROFILE%\.dgkn\history.txt`
 - Sitzungen: `%USERPROFILE%\.dgkn\sessions\`
 - Skills: `%USERPROFILE%\.dgkn\skills\` · Status in `skills.json`
+- Verschlüsselte Verbindungsprofile: `%USERPROFILE%\.dgkn\vault\`
 - Audit-Log: `%USERPROFILE%\.dgkn\logs\audit-JJJJ-MM-TT.jsonl`
 
 Code in `dgkn_code/`:
@@ -1299,6 +1337,8 @@ Code in `dgkn_code/`:
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
 | `links.py` · `services.py` · `sqlite_server.py` | Freigaben, Konnektoren und MCP |
 | `knowledge.py` · `routing.py` | Projektindex, Fehlernotizen und Modellwahl |
+| `ssh_client.py` | SSH-Ziele prüfen, Terminal und Schlüsselanmeldung starten |
+| `vault.py` | Verbindungsprofile verschlüsseln und beim Öffnen prüfen |
 | `publish.py` | Bestätigte GitHub-Schreibaktionen |
 | `connectors.py` | Lesender GitHub- und GitLab-Zugriff über die Anbieter-CLIs |
 | `drafts.py` | Entwürfe, Prüfung und temporäre Projektkopien |
