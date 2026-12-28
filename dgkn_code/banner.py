@@ -8,11 +8,16 @@ from PIL import Image as Bitmap
 from rich.text import Text
 from textual.containers import Horizontal
 from textual.widgets import Static
-from textual_image.widget import Image
+from textual_image.renderable import Image as Renderer, UnicodeImage
+from textual_image.widget import HalfcellImage, Image as AutoImage
 
 from . import theme as T
 from .config import VERSION
 from .theme import CYAN as ACCENT2, MUTED, PINK as ACCENT
+
+
+# Das Pferd auch ohne Grafikprotokoll in Farbe anzeigen.
+Image = HalfcellImage if Renderer is UnicodeImage else AutoImage
 
 
 @lru_cache(maxsize=2)
@@ -28,7 +33,7 @@ def build_banner(model: str = "", params: str = "", cwd: str = "") -> Horizontal
     info = Text()
     info.append("dgkn", style=f"bold {T.CYAN}")
     info.append(" Code", style=f"bold {T.TEXT}")
-    info.append(f"  v{VERSION}", style=T.DIM)
+    info.append(f"  v{VERSION}", style=f"bold {T.PINK}")
     info.append("\nDein Coding-Agent, läuft komplett lokal auf Ollama.\n\n", style=T.MUTED)
     for label, val in (("Modell", model), ("Setup", params), ("Ordner", cwd)):
         if val:

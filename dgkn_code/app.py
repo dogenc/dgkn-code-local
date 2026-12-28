@@ -27,7 +27,6 @@ from textual.widget import Widget
 from textual.widgets import Button, Collapsible, Input, Markdown, OptionList, Static
 from textual.widgets.option_list import Option
 from textual.worker import Worker
-from textual_image.widget import Image
 
 from . import config, estimate, hw, intent, security, session, skills, tools
 from .dashboard import ClickLabel, CtxSlider, Dashboard
@@ -36,7 +35,7 @@ from .inspection import ContextScreen, ResultLine
 from .report import TaskReport
 from .agent import Agent, Stats
 from . import theme as T
-from .banner import ACCENT, ACCENT2, MUTED, build_banner, horse_portrait
+from .banner import Image, ACCENT, ACCENT2, MUTED, build_banner, horse_portrait
 from .ollama_client import Ollama, OllamaError
 
 # Befehle, nach Themen gruppiert – dient Hilfe, Menü (F1) und Autovervollständigung.
@@ -177,7 +176,7 @@ class HeaderInfo(Static):
         l1 = Text(no_wrap=True)
         l1.append("dgkn", style=f"bold {T.CYAN}")
         l1.append(" Code", style=f"bold {T.TEXT}")
-        l1.append(f"  v{config.VERSION}", style=T.DIM)
+        l1.append(f"  v{config.VERSION}", style=f"bold {T.PINK}")
         r1 = Text(no_wrap=True)
         m = short_model(c.get("model", ""))
         room = max(12, w - l1.cell_len - 22)

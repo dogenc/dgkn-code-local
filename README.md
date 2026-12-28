@@ -1,42 +1,28 @@
-![dgkn Code v1.2.0 – lokal mit Ollama für Windows 10/11 und Python 3.10+](docs/screenshots/header.png)
+![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png)
 
 <p align="center">
-  <a href="#start"><img src="docs/badges/brand.png" width="224" alt="dgkn@Labs Code"></a>
-</p>
-
-<p align="center">
-  <a href="dgkn_code/config.py"><strong>Version 1.2.0</strong></a>
-  <a href="#installation"><img src="docs/badges/python.png" width="112" alt="Python 3.10+"></a>
-  <a href="LICENSE"><img src="docs/badges/license.png" width="66" alt="MIT-Lizenz"></a><br>
-  <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg" alt="Ollama"></a>
-  <a href="#installation"><img src="docs/readme/windows.svg" alt="Windows 10 / 11"></a>
-</p>
-
-<p align="center">
-  <strong>Dein lokaler Coding-Agent fürs Terminal</strong><br>
-  Beschreibe deine Aufgabe. dgkn Code durchsucht dein Projekt, zeigt dir die Änderungen als Diff und führt Tests aus.
+  <img src="docs/readme/version.svg" height="24" alt="Aktuelle Version">
+  <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg" height="24" alt="Ollama"></a>
+  <a href="#installation"><img src="docs/readme/windows.svg" height="24" alt="Windows 10 / 11"></a>
+  <a href="#installation"><img src="docs/readme/python.svg" height="24" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="docs/readme/license.svg" height="24" alt="MIT-Lizenz"></a>
 </p>
 
 <p align="center">
   <a href="#installation"><strong>Installation</strong></a> &nbsp;·&nbsp;
   <a href="#bedienung">Bedienung</a> &nbsp;·&nbsp;
+  <a href="#was-kann-mein-modell">Modellfähigkeiten</a> &nbsp;·&nbsp;
+  <a href="#usb-und-esp-live-erkennen">USB &amp; ESP</a> &nbsp;·&nbsp;
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-### dgkn Code in 32 Sekunden
+Beschreibe deine Aufgabe im Terminal. **dgkn Code Local** durchsucht dein Projekt, zeigt dir
+die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
+`F4` die Änderungen und Testergebnisse.
 
-Wie bei Claude Code oder Codex beschreibst du im Terminal, was sich im Projekt ändern soll.
-**dgkn Code ist für lokale KI-Modelle mit Ollama entwickelt.** Das Dashboard zeigt, wie viel
-Grafikspeicher dein Modell voraussichtlich braucht. Mit F3 siehst du, was im Modellkontext steckt.
-Mit F4 prüfst du die Änderungen und die Testausgaben.
+![Beispielsitzung mit lokalem Ollama-Modell, Codeänderung und Testbericht](docs/screenshots/main.png)
 
-![Animierte Demo mit Ollama, Hardware-Dashboard, Befehlsmenü, Diff-Freigabe, Modellkontext und Testbericht](docs/screenshots/dgkn-Code.gif)
-
-*Beispielsitzung mit einem API-Endpunkt. Die Modellberechnung läuft bei lokaler Konfiguration auf deinem Rechner. Webabrufe und Skill-Downloads benötigen Internet.*
-
-![dgkn Code – Hauptansicht mit Dashboard, Tool-Diffs und Aufgabenergebnis](docs/screenshots/main.png)
-
-> Die Screenshots zeigen die Oberfläche mit einer Demo-Sitzung.
+*Die Screenshots zeigen eine simulierte Sitzung. [32-Sekunden-Demo der früheren Oberfläche ansehen](docs/screenshots/dgkn-Code.gif).*
 
 ## Inhalt
 
@@ -238,8 +224,8 @@ Schreiben, Bearbeiten und Shell fragen vorher mit Diff-Vorschau nach (`J` Ja, `A
 
 ## Kopfzeile und Intro
 
-Oben links sitzt ein Pferdeporträt mit cyanblauem Seitenlicht und pinker Mähne.
-In Terminals mit Grafikunterstützung erscheint es als Bild, in reinen Textterminals als Zeichengrafik.
+Oben links erscheint das Pferdeporträt mit pinker Mähne und cyanblauem Seitenlicht.
+Terminals ohne Grafikprotokoll zeigen eine farbige Blockgrafik.
 Rechts daneben stehen drei Zeilen mit
 Name, Version und Modell · Parameter, Thinking, Effort und Anzahl aktiver Skills · Kontext-Füllstand, Tokens,
 Tempo und Pfad. `/logo` zeigt das große Pferd.
