@@ -57,6 +57,8 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/bench", "<ID[,ID,ID]> <Befehl>", "Original und Entwürfe in separaten Kopien testen"),
         ("/repair", "<Job:Lauf> [Ziel]", "Fehlgeschlagenen Vergleichslauf in neuen Entwurf übernehmen"),
         ("/score", "<Job-ID>", "Testergebnisse eines Vergleichs gegenüberstellen"),
+        ("/patch", "<Dateien> -- <Ziel>", "Änderung für zwei bis fünf Dateien gemeinsam entwerfen"),
+        ("/bundle", "<ID,ID,…>", "Einzelentwürfe zu einem Paket zusammenstellen"),
         ("/draft", "<Datei> <Ziel>", "Änderung als Entwurf mit Diff vorbereiten"),
         ("/refine", "<ID> <Ziel>", "Neue Variante eines Entwurfs erstellen"),
         ("/audit", "<ID> [Fokus]", "Agententeam prüft den Entwurfs-Diff"),
@@ -1956,7 +1958,17 @@ class DGKNApp(App):
                 diff = tools.make_diff(left.candidate.decode("utf-8-sig"), right.candidate.decode("utf-8-sig"),
                                        left.name)
                 return await self.info(f"#{left_id} → #{right_id}\n" + (diff or "Identische Entwürfe."))
-            if cmd in ("/draft", "/refine", "/audit", "/race"):
+            if cmd == "/patch":
+                names, goal = drafts.patch_args(argument)
+                job = pool.start(f"{cmd} {argument}", lambda j: drafts.patch(j, root, cfg, names, goal))
+            elif cmd == "/bundle":
+                ids = argument.split(",")
+                if not 2 <= len(ids) <= 5:
+                    raise ValueError("/bundle ID,ID – zwei bis fünf Einzelentwürfe wählen.")
+                files = [pool.proposal(key) for key in ids]
+                job = pool.start(f"{cmd} {argument}", lambda j: drafts.bundle_job(j, root, files),
+                                 preserve={int(key) for key in ids})
+            elif cmd in ("/draft", "/refine", "/audit", "/race"):
                 match = re.fullmatch(r'(?:"([^"]+)"|(\S+))(?:\s+(.+))?', argument, re.S)
                 if not match or (cmd != "/audit" and not match[3]):
                     raise ValueError(f"{cmd} {'Datei' if cmd in ('/draft', '/race') else 'ID'} Ziel")
@@ -1968,10 +1980,12 @@ class DGKNApp(App):
                     ids = ",".join(str(item.number) for item in group)
                     return await self.info("\n".join(item.summary() for item in group)
                                            + f"\nF5 · nach Abschluss /bench {ids} Befehl")
-                previous = None if cmd == "/draft" else pool.proposal(key)
+                previous = None if cmd == "/draft" else pool.proposal(key, allow_bundle=cmd == "/audit")
                 if cmd == "/audit":
+                    previous.verify(root)
                     job = pool.start(f"{cmd} {argument}", lambda j: jobs.team(
-                        j, root, cfg, goal or "Prüft diesen Änderungsvorschlag.", diff=previous.diff))
+                        j, root, cfg, goal or "Prüft diesen Änderungsvorschlag.", diff=previous.diff),
+                        preserve={int(key)})
                 else:
                     name = previous.name if previous else key
                     job = pool.start(f"{cmd} {argument}", lambda j: drafts.generate(
@@ -1991,13 +2005,20 @@ class DGKNApp(App):
         if self.is_running and job.number in self.job_pool.items:
             self.notify(f"Job #{job.number} · {job.state} · /logs {job.number}")
 
-    def file_changed(self, path, label, change):
+    async def files_changed(self, changes, change):
+        report = TaskReport(changes=[{"path": name, "diff": tools.truncate(diff, 16000)}
+                                     for name, diff in changes])
         if self.agent:
-            self.agent._seen.pop(str(path), None)
+            for name, _ in changes:
+                self.agent._seen.pop(str(self.ws.cwd / name), None)
+            label = ", ".join(name for name, _ in changes)
             self.agent.messages.append({"role": "user", "content":
-                f"[DGKN] {change} · {label}. Re-read the file before editing. Previous tests are stale."})
-            self.agent.report = None
+                f"[DGKN] {change} · {label}. Re-read affected files before editing. Previous tests are stale."})
+            self.agent.report = report
+            self.agent.stats.ctx_used = self.agent.estimate_tokens()
+            self.last_goal = f"{change} · {label}"[:180]
             self.save_state()
+        await self._add(ResultLine(report))
 
     @work(exclusive=True, group="agent")
     async def repair_run(self, key, hint):
@@ -2061,10 +2082,11 @@ class DGKNApp(App):
         self._set_busy(True, "Prüft Entwurf")
         try:
             pool, root = self.job_pool, self.ws.cwd
-            draft = pool.proposal(number)
+            draft = pool.proposal(number, allow_bundle=True)
             draft.verify(root)
             decision = security.Decision(allowed=False, danger=True)
-            title = f"Entwurf #{number} · {draft.name}"
+            kind = "Paket" if isinstance(draft, drafts.Bundle) else "Entwurf"
+            title = f"{kind} #{number} · {draft.name}"
             if command:
                 decision.reasons.append("Temporäre Kopie, keine Sandbox! Der Befehl hat deine Benutzerrechte.")
                 answer = await self.ask_permission("run_shell", {}, "Testlauf · " + title,
@@ -2074,10 +2096,11 @@ class DGKNApp(App):
                                                    "Übernehmen · " + title, draft.diff, decision)
             if answer != "yes":
                 return await self.info("Abgebrochen. Entwurf bleibt erhalten.")
-            if root != self.ws.cwd or not self.ws.trusted or pool.proposal(number) is not draft:
+            if root != self.ws.cwd or not self.ws.trusted or pool.proposal(number, allow_bundle=True) is not draft:
                 raise ValueError("Projekt oder Entwurf hat sich geändert.")
             if command:
-                job = pool.start(f"/try {number} {command}", lambda j: jobs.trial(j, root, draft, command))
+                job = pool.start(f"/try {number} {command}", lambda j: jobs.trial(j, root, draft, command),
+                                 preserve={int(number)})
                 job.task.add_done_callback(lambda _: self.job_finished(job))
                 security.audit("draft_trial", cwd=str(root), job=job.number, command=command)
                 await self.info(f"{job.summary()} · /logs {job.number}")
@@ -2085,7 +2108,7 @@ class DGKNApp(App):
                 draft.apply(self.ws)
                 pool.get(number).state = "übernommen"
                 security.audit("draft_apply", path=draft.name, cwd=str(root))
-                self.file_changed(root / draft.name, draft.name, "Entwurf übernommen")
+                await self.files_changed([(d.name, d.diff) for d in draft.files], f"{kind} übernommen")
                 await self.info(f"{title} übernommen · /undo zum Zurücknehmen.")
         except (ValueError, OSError) as exc:
             await self.error(str(exc))
@@ -2098,21 +2121,28 @@ class DGKNApp(App):
         try:
             stack = self.ws.history
             item = stack.peek(self.ws.cwd, redo)
-            label = str(item.path.relative_to(self.ws.cwd))
-            before, after = (item.before, item.after) if redo else (item.after, item.before)
             change = "Wiederholen" if redo else "Rückgängig"
-            if after is None:
-                change += " · neu erstellte Datei in den Papierkorb"
-            diff = tools.make_diff((before or b"").decode("utf-8", "replace"),
-                                   (after or b"").decode("utf-8", "replace"), label)
+            labels, diffs = [], []
+            for part in item.changes:
+                name = str(part.path.relative_to(self.ws.cwd))
+                labels.append(name)
+                before, after = (part.before, part.after) if redo else (part.after, part.before)
+                if after is None:
+                    change += " · neu erstellte Datei in den Papierkorb"
+                diffs.append(tools.make_diff((before or b"").decode("utf-8-sig", "replace"),
+                                             (after or b"").decode("utf-8-sig", "replace"), name))
+            label = ", ".join(labels)
+            diff = "\n".join(diffs)
+            if len(labels) == 1:
+                diff = tools.truncate(diff, 16000)
             decision = security.Decision(allowed=False, danger=True)
             answer = await self.ask_permission("edit_file", {"path": label}, f"{change} · {label}",
-                                               tools.truncate(diff or "(leere Datei)", 16000), decision)
+                                               diff or "(leere Datei)", decision)
             if answer != "yes":
                 return await self.info("Checkpoint unverändert.")
             stack.apply(self.ws.cwd, redo, item)
             security.audit("redo" if redo else "undo", path=label, cwd=str(self.ws.cwd))
-            self.file_changed(item.path, label, change)
+            await self.files_changed(list(zip(labels, diffs)), change)
             await self.info(f"{change} · {label}. Frühere Testergebnisse sind nicht mehr aktuell.")
         except (ValueError, OSError) as exc:
             await self.error(str(exc))
@@ -2154,7 +2184,7 @@ class DGKNApp(App):
                 return await self.error("/apply ID oder /try ID Befehl")
             self.agent_worker = self.confirm_draft(args[0], args[1] if cmd == "/try" else None)
         elif cmd in ("/team", "/team-review", "/bg", "/jobs", "/logs", "/stop",
-                     "/draft", "/refine", "/audit", "/race", "/compare", "/score"):
+                     "/draft", "/refine", "/audit", "/race", "/compare", "/score", "/patch", "/bundle"):
             if not self.ws.trusted:
                 return await self.error("Arbeitsordner nicht vertraut.")
             await self.job_command(cmd, line[len(cmd):].strip())
@@ -2163,7 +2193,8 @@ class DGKNApp(App):
                 return await self.error("Nur in einem vertrauten Ordner ohne aktive Hauptaufgabe möglich.")
             if cmd == "/checkpoints":
                 h = self.ws.history
-                paths = [str(x.path.relative_to(self.ws.cwd)) for x in reversed(h.past)]
+                paths = [", ".join(str(c.path.relative_to(self.ws.cwd)) for c in x.changes)
+                         for x in reversed(h.past)]
                 return await self.info(f"{len(paths)} Checkpoints · {len(h.future)} wiederholbar\n" +
                                        "\n".join(paths))
             self.agent_worker = self.restore_checkpoint(cmd == "/redo")

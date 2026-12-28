@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import shlex
 
 from . import history, project, terminal, tools
 
@@ -27,6 +28,10 @@ class Draft:
     diff: str
     check: str
 
+    @property
+    def files(self):
+        return (self,)
+
     def verify(self, root):
         if snapshot(root, self.name) != self.original:
             raise ValueError("Datei inzwischen geändert. Bitte neuen Entwurf erstellen.")
@@ -36,14 +41,105 @@ class Draft:
         ws.history.replace_checked(ws.cwd, ws.cwd / self.name, self.original, self.candidate)
 
 
+@dataclass(frozen=True)
+class Bundle:
+    files: tuple[Draft, ...]
+
+    def __post_init__(self):
+        validate_names([d.name for d in self.files])
+        if len(self.diff) > 32000:
+            raise ValueError("Paket-Diff über 32.000 Zeichen. Bitte kleinere Änderungen wählen.")
+
+    @property
+    def name(self):
+        return ", ".join(d.name for d in self.files)
+
+    @property
+    def diff(self):
+        return "\n".join(d.diff for d in self.files)
+
+    def verify(self, root):
+        for draft in self.files:
+            draft.verify(root)
+        paths = [root / d.name for d in self.files]
+        if any(path.samefile(other) for i, path in enumerate(paths) for other in paths[:i]):
+            raise ValueError("Zwei Pfade bezeichnen dieselbe Datei.")
+
+    def apply(self, ws):
+        self.verify(ws.cwd)
+        ws.history.replace_many(ws.cwd, [(ws.cwd / d.name, d.original, d.candidate) for d in self.files])
+
+
+def validate_names(names):
+    if not 2 <= len(names) <= 5 or len({Path(n) for n in names}) != len(names):
+        raise ValueError("Zwei bis fünf verschiedene Dateien für ein Paket angeben.")
+
+
+def patch_args(argument):
+    paths, separator, goal = argument.partition(" -- ")
+    if not separator or not goal.strip():
+        raise ValueError('/patch datei.py "mein test.py" -- Ziel')
+    names = [name[1:-1] if name.startswith(('"', "'")) else name
+             for name in shlex.split(paths, posix=False)]
+    validate_names(names)
+    return names, goal.strip()
+
+
+def parse_answer(answer):
+    answer = re.sub(r"^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$", r"\1", answer.strip())
+    return json.loads(answer)
+
+
+def build_bundle(inputs, answer):
+    result = parse_answer(answer)
+    entries = result.get("files") if isinstance(result, dict) else None
+    if not isinstance(entries, list) or len(entries) != len(inputs):
+        raise ValueError("Unvollständiges Paket. Genau eine Änderungsliste pro Datei erwartet.")
+    by_id = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {"id", "edits"}:
+            raise ValueError("Nur Datei-ID und Ersetzungen erlaubt.")
+        index = entry["id"]
+        if type(index) is not int or index not in range(1, len(inputs) + 1) or index in by_id:
+            raise ValueError("Ungültige oder doppelte Datei-ID.")
+        by_id[index] = entry["edits"]
+    return Bundle(tuple(apply_edits(name, data, data, by_id[i])
+                        for i, (name, data) in enumerate(inputs, 1)))
+
+
+async def bundle_job(job, root, files):
+    return publish_bundle(job, root, Bundle(tuple(files)))
+
+
+def publish_bundle(job, root, bundle):
+    bundle.verify(root)
+    checks = "\n".join(f"{d.name} · {d.check}" for d in bundle.files)
+    n = job.number
+    job.append(f"{checks}\n{bundle.diff}\n/audit {n} · /try {n} Befehl · /apply {n}")
+    job.draft = bundle
+    return "Paket"
+
+
+async def patch(job, root, cfg, names, goal):
+    validate_names(names)
+    inputs = [(name, snapshot(root, name)) for name in names]
+    payload = [{"id": i, "path": name, "content": data.decode("utf-8-sig")}
+               for i, (name, data) in enumerate(inputs, 1)]
+    result = await terminal.run(root, cfg, "patch", goal, stdin=json.dumps(payload, ensure_ascii=False))
+    bundle = await asyncio.to_thread(build_bundle, inputs, result["answer"])
+    return publish_bundle(job, root, bundle)
+
+
 def invalid_constant(value):
     raise ValueError(f"Ungültige JSON-Konstante: {value}")
 
 
 def propose(name, original, source, answer):
-    answer = re.sub(r"^```(?:json)?\s*([\s\S]*?)\s*```$", r"\1", answer.strip())
-    result = json.loads(answer)
-    edits = result.get("edits") if isinstance(result, dict) else None
+    result = parse_answer(answer)
+    return apply_edits(name, original, source, result.get("edits") if isinstance(result, dict) else None)
+
+
+def apply_edits(name, original, source, edits):
     if not isinstance(edits, list) or not 1 <= len(edits) <= 20:
         raise ValueError("Erwarte 1 bis 20 Ersetzungen.")
     newline = "\r\n" if b"\r\n" in source else "\n"
@@ -110,7 +206,7 @@ async def generate(job, root, cfg, name, goal, previous=None, *, original=None, 
     return "Entwurf"
 
 
-def copy_projects(root, copies, name, original):
+def copy_projects(root, copies, originals):
     """Populate every run from the same reads before starting any command."""
     if any(dest.resolve().is_relative_to(root) for dest, _ in copies):
         raise ValueError("Temporäres Verzeichnis liegt im Projekt.")
@@ -150,15 +246,15 @@ def copy_projects(root, copies, name, original):
                 data = stream.read(info.st_size + 1)
             if len(data) != info.st_size:
                 raise ValueError(f"Dateigröße während Kopie geändert: {file}")
-            replacing = path == root / name
-            if replacing and data != original:
+            relative = path.relative_to(root)
+            if relative in originals and data != originals[relative]:
                 raise ValueError("Original während Kopie geändert.")
-            remaining -= max([len(data)] + [len(content) for _, content in copies]) if replacing else len(data)
+            remaining -= max(len(files.get(relative, data)) for _, files in copies)
             if remaining < 0:
                 raise ValueError("Testkopie über 128 MiB.")
-            for dest, content in copies:
-                target = dest / path.relative_to(root)
-                target.write_bytes(content if replacing else data)
+            for dest, files in copies:
+                target = dest / relative
+                target.write_bytes(files.get(relative, data))
                 target.chmod(info.st_mode & 0o777)
-    if not all((dest / name).is_file() for dest, _ in copies):
+    if not all((dest / name).is_file() for dest, _ in copies for name in originals):
         raise ValueError("Zieldatei von Testkopie ausgeschlossen.")

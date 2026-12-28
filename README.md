@@ -67,6 +67,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Änderungen über mehrere Dateien](#änderungen-über-mehrere-dateien)** gemeinsam planen, testen und zurücknehmen.
 - **[Variantenvergleich](#drei-lösungswege-im-vergleich)** mit drei KI-Entwürfen, Testläufen gegen das Original und Fehleranalyse.
 - **[Entwürfe](#entwürfe-testen-und-übernehmen)** vergleichen, vom Team prüfen lassen und in einer Projektkopie testen.
 - **[Lokales Agententeam](#agententeam-jobs-und-checkpoints)** mit drei Rollen, Live-Logs über F5 und bestätigter Übergabe.
@@ -296,9 +297,46 @@ mit deinen Benutzerrechten auf das Original, andere Dateien, Geräte und das Net
 zugreifen. Prüfe den Diff und den Befehl. Sowohl `/try` als auch `/apply` erfordern
 auch bei YOLO eine ausdrückliche Bestätigung mit `J`. `Enter` bricht ab.
 
-Entwürfe bleiben im Speicher, solange der zugehörige Job vorhanden ist. Pro Entwurf
+Entwürfe bleiben im Speicher, solange der zugehörige Job vorhanden ist. Pro Einzelentwurf
 gilt eine Datei bis 256 KiB, maximal 20 Ersetzungen und ein Diff bis 16.000 Zeichen.
 Der verfügbare Modellkontext kann die Eingabe weiter begrenzen.
+
+### Änderungen über mehrere Dateien
+
+Mit `/patch` lässt du das lokale Modell zusammengehörige Änderungen in einem
+Auftrag entwerfen. So kann es zum Beispiel eine Schnittstelle und deren Aufrufer
+gemeinsam aktualisieren. Trenne die Pfade mit Leerzeichen und den Auftrag mit
+` -- `. Setze Pfade mit Leerzeichen in doppelte Anführungszeichen.
+
+```text
+/patch src/parser.py src/cli.py tests/test_parser.py -- Ergänze einen optionalen CSV-Trenner und teste das Standardverhalten.
+/logs 1
+/audit 1 Prüft, ob der bisherige Aufruf weiter funktioniert.
+/try 1 python -m pytest -q
+/apply 1
+```
+
+Ersetze `1` durch die Paket-ID aus `/jobs`. Warte vor dem Übernehmen auf Review
+und Testausgabe. Beide haben eigene Job-IDs. Alternativ bündelt `/bundle 3,5`
+zwei offene Einzelentwürfe für unterschiedliche Dateien ohne weitere Modellanfrage.
+
+- **Umfang.** Ein Paket enthält zwei bis fünf vorhandene UTF-8-Dateien. Die Grenzen
+  für Einzelentwürfe gelten je Datei, der gemeinsame Diff darf höchstens 32.000 Zeichen
+  umfassen. Für `/patch` müssen alle Dateien zusammen in den Modellkontext passen.
+  Das Modell liefert Ersetzungen zu nummerierten Dateien. Fehlende, doppelte oder
+  unbekannte IDs sowie ungültige Änderungen verwerfen das gesamte Ergebnis.
+- **Prüfen.** `/audit` gibt dem Agententeam den gemeinsamen Diff. `/try` setzt alle
+  Änderungen in derselben temporären Kopie ein. Der Befehl läuft nach Bestätigung
+  mit deinen Benutzerrechten. Auch hier ist die Kopie keine Sandbox.
+- **Übernehmen.** `/apply` zeigt alle Diffs und verlangt selbst bei YOLO ein `J`.
+  DGKN prüft alle Originale vor dem ersten Schreiben und jede Datei direkt vor dem
+  Ersetzen. Mit `F4` kannst du die Diffs anschließend einzeln lesen. Der Prüfstand
+  für das echte Projekt ist wieder offen. `/undo` und `/redo` behandeln das gesamte
+  Paket als einen Checkpoint.
+- **Schreibfehler.** DGKN versucht bereits ersetzte Dateien in umgekehrter Reihenfolge
+  wiederherzustellen. Sind Dateien inzwischen verändert oder gesperrt, meldet es die
+  betroffenen Pfade zur manuellen Prüfung. Ein Absturz oder Stromausfall kann ein
+  teilweise geschriebenes Paket hinterlassen. Die Historie liegt im Arbeitsspeicher.
 
 ### Drei Lösungswege im Vergleich
 
@@ -386,8 +424,8 @@ Beide Befehle fragen auch bei YOLO nach. Bestätige mit `J`. Hat sich die Datei
 inzwischen geändert, bricht DGKN ab. Beim Rückgängigmachen einer neu erstellten
 Datei wandert diese in den Papierkorb. Eine neue Änderung verwirft den Redo-Verlauf.
 
-Ein Checkpoint gilt für **einen** erfolgreichen Schreib- oder Bearbeitungsvorgang mit
-`write_file`, `edit_file` oder `/apply` im Projekt. Shell-Befehle, Papierkorb-Aktionen, Geräte,
+Ein Checkpoint gilt für einen erfolgreichen Aufruf von `write_file`, `edit_file` oder
+`/apply` im Projekt. Ein gemeinsam übernommenes Paket belegt einen Checkpoint. Shell-Befehle, Papierkorb-Aktionen, Geräte,
 Installationen und Git-Operationen sind davon ausgenommen. Die Historie sichert
 Dateiinhalte, keine Verzeichnisse oder vollständigen Dateimetadaten. Sie überspringt
 geschützte Pfade und Inhalte über 2 MB. Maximal 40 Änderungen mit zusammen 20 MB
@@ -556,7 +594,7 @@ Zusammenfassung. **Lösen** hebt die Markierung auf. Während einer Aufgabe ist 
 
 Nach einer Aufgabe öffnet ein Klick auf **Ergebnis** die tatsächlich geschriebenen Diffs und die
 aufgezeichneten Befehlsausgaben. **F4** oder `/ergebnis` öffnet den neuesten Bericht. Beim Fortsetzen
-einer Sitzung ist der letzte Bericht wieder verfügbar. Der Dateizähler erfasst Schreib- und Editierwerkzeuge.
+einer Sitzung ist der letzte Bericht wieder verfügbar. Der Dateizähler erfasst Schreib- und Editierwerkzeuge sowie übernommene und wiederhergestellte Dateien.
 Ein erkannter Testlauf braucht für „bestanden“ Exitcode 0 und eine passende Erfolgsmeldung.
 Der Bericht unterscheidet gezielte Läufe vom pytest-Standardlauf und zeigt, wenn nach dem Test
 weitere Änderungen oder Shell-Befehle folgten. Das Kürzen des Modellkontexts erhält die Originalausgabe im Bericht.

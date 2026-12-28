@@ -27,6 +27,11 @@ TASKS = {
              "prüfbaren Tests. Unterscheide Annahmen von sichtbaren Fakten."),
     "diagnose": ("Erkläre die erste wahrscheinliche Fehlerursache anhand der Ausgabe. Zitiere die relevante "
                  "Zeile und nenne einen minimalen Fix und einen Prüfweg."),
+    "patch": ('Bearbeite die vorgegebenen Dateien zusammen. Antworte nur mit JSON der Form '
+              '{"files":[{"id":1,"edits":[{"old":"exakter Text","new":"Ersatz"}]}]}. '
+              'Liefere jede vorgegebene numerische ID genau einmal, keine Pfade. Pro Datei 1 bis 20 '
+              'disjunkte Änderungen. Jeder old-Text muss genau einmal in dieser Datei stehen. '
+              'Achte auf konsistente Schnittstellen, Einrückung und JSON-Escapes.'),
     "draft": ('Antworte nur mit JSON der Form {"edits":[{"old":"exakter Text","new":"Ersatz"}]}. '
               'Nutze 1 bis 20 kleine, disjunkte Ersetzungen. Jeder old-Text muss in der '
               'Originaldatei genau einmal vorkommen. Beachte Einrückung und JSON-Escapes.'),

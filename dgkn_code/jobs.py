@@ -40,7 +40,7 @@ class Job:
     task: asyncio.Task | None = None
     finished: float | None = None
     clipped: bool = False
-    draft: drafts.Draft | None = None
+    draft: drafts.Draft | drafts.Bundle | None = None
     runs: list[Run] = field(default_factory=list)
     variants: dict[int, drafts.Draft] = field(default_factory=dict)
     forward: Job | None = field(default=None, repr=False)
@@ -116,8 +116,12 @@ class Jobs:
         except (KeyError, ValueError):
             raise ValueError("Unbekannte Job-ID. Siehe /jobs.") from None
 
-    def proposal(self, number):
+    def proposal(self, number, *, allow_bundle=False):
         job = self.get(number)
+        if isinstance(job.draft, drafts.Bundle) and job.state == "Paket":
+            if allow_bundle:
+                return job.draft
+            raise ValueError("Für Pakete stehen /audit, /try und /apply bereit.")
         if job.draft is None or job.state != "Entwurf":
             raise ValueError("Keine offene Entwurfs-ID. Siehe /jobs.")
         return job.draft
@@ -212,7 +216,7 @@ async def team(job, root, cfg, goal, staged=False, *, diff=""):
 async def prepare_copies(root, draft, copies):
     draft.verify(root)
     copying = asyncio.create_task(asyncio.to_thread(
-        drafts.copy_projects, root, copies, draft.name, draft.original))
+        drafts.copy_projects, root, copies, {Path(d.name): d.original for d in draft.files}))
     try:
         await asyncio.shield(copying)
     except asyncio.CancelledError:
@@ -224,7 +228,7 @@ async def prepare_copies(root, draft, copies):
 async def trial(job, root, draft, command):
     with tempfile.TemporaryDirectory(prefix="dgkn-") as directory:
         dest = Path(directory)
-        await prepare_copies(root, draft, [(dest, draft.candidate)])
+        await prepare_copies(root, draft, [(dest, {Path(d.name): d.candidate for d in draft.files})])
         return await shell(job, dest, command)
 
 
@@ -235,7 +239,7 @@ async def benchmark(job, root, variants, command, timeout=300):
     with tempfile.TemporaryDirectory(prefix="dgkn-bench-") as directory:
         folders = {n: Path(directory) / str(n) for n in contents}
         job.append(f"Erstelle {len(contents)} Kopien · {first.name}\n")
-        await prepare_copies(root, first, [(folders[n], data) for n, data in contents.items()])
+        await prepare_copies(root, first, [(folders[n], {Path(first.name): data}) for n, data in contents.items()])
         for n, folder in folders.items():
             first.verify(root)
             label = f"#{n}" if n else "Original"
