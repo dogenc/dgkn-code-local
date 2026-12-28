@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx
 
+from . import devices
 from .report import TaskReport
 
 IS_WINDOWS = sys.platform == "win32"
@@ -33,6 +34,8 @@ class Workspace:
     def __init__(self, cwd: Path, trusted: bool = False):
         self.cwd = cwd.resolve()
         self.trusted = trusted
+        self.device_snapshot: dict = {}
+        self.device_events: list[tuple[str, str, str]] = []
 
     def resolve(self, p: str | None) -> Path:
         if not p:
@@ -89,6 +92,22 @@ TOOL_SCHEMAS: list[dict] = [
         {"command": {"type": "string"},
          "timeout": {"type": "integer", "description": "Seconds (default from settings)"}},
         ["command"]),
+    _fn("windows_package", "Search Windows apps by name, then list/install/uninstall by exact WinGet ID. "
+        "Verifies installed state before and after each change.",
+        {"action": {"type": "string", "enum": ["search", "list", "install", "uninstall"]},
+         "package": {"type": "string"}}, ["action", "package"]),
+    _fn("trash_path", "Move one exact project-relative file or folder to the recycle bin after approval. "
+        "Inspect folder contents first. No links, wildcards or project root.",
+        {"path": {"type": "string"}}, ["path"]),
+    _fn("screen_view", "Request one primary screen image. Wait for the next turn before clicking.", {}, []),
+    _fn("camera_view", "Request one image from the default camera.", {}, []),
+    _fn("desktop_click", "One left click on the last screen image. Coordinates normalized 0..999 from top left.",
+        {axis: {"type": "integer", "minimum": 0, "maximum": 999} for axis in ("x", "y")}, ["x", "y"]),
+    _fn("scan_devices", "List hardware, serial ports, displays, Home Assistant and ADB devices with changes (+ added, - removed, "
+        "~ changed, = unchanged). Only current IDs with listed actions are controllable.", {}, []),
+    _fn("control_device", "Send one listed action to a device from scan_devices.",
+        {"device_id": {"type": "string"}, "action": {"type": "string", "enum": list(devices.LABELS)}},
+        ["device_id", "action"]),
     _fn("fetch_url", "Download a web page or text resource (http/https) and return its readable text.",
         {"url": {"type": "string"}},
         ["url"]),
@@ -290,6 +309,12 @@ async def execute(ws: Workspace, name: str, args: dict, cfg: dict, *, report: Ta
     try:
         if name == "run_shell":
             return await _run_shell(ws, args.get("command", ""), int(args.get("timeout") or cfg["shell_timeout"]))
+        if name in ("scan_devices", "control_device"):
+            if not ws.trusted:
+                return "ERROR: Arbeitsordner nicht vertraut."
+            if name == "scan_devices":
+                return await asyncio.to_thread(devices.scan, ws, profiles=cfg.get("device_profiles"))
+            return await asyncio.to_thread(devices.control, ws, **args)
         if name == "fetch_url":
             return await _fetch_url(args.get("url", ""))
         if name in ("write_file", "edit_file"):
@@ -528,7 +553,7 @@ async def _run_shell(ws: Workspace, command: str, timeout: int) -> str:
     proc = await asyncio.create_subprocess_exec(
         *argv, cwd=str(ws.cwd), stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"},
+        env={**{k: v for k, v in os.environ.items() if k != "DGKN_HA_TOKEN"}, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"},
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)

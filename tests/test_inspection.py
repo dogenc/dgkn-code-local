@@ -108,7 +108,7 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
     monkeypatch.setattr(app, "detect_hardware", lambda: None)
     monkeypatch.setattr(app, "_poll_tick", lambda: None)
     app.ws.trusted = True
-    app.agent = Agent(LocalReplies(), app.ws, app.cfg, ["tools"] if native else [])
+    app.agent = Agent(LocalReplies(), app.ws, app.cfg, ["tools"])  # Beide Antwortformate setzen Tool-Unterstützung voraus.
     app.agent.reset()
 
     async def run():
@@ -147,3 +147,14 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
             assert app.agent.report.commands[0]["output"] == LOG
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("requested,expected", [(None, "saved"), ("override", "override")])
+def test_model_startup(tmp_path, monkeypatch, requested, expected):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "load", lambda: dict(config.DEFAULTS, model="saved"))
+    app = DGKNApp(tmp_path, model=requested, no_intro=True)
+    try:
+        assert app.cfg["model"] == expected
+    finally:
+        asyncio.run(app.client.close())

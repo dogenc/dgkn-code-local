@@ -250,3 +250,123 @@ def test_use_skill_asks_before_activating_disabled(tmp_path):
     assert ui2.asked == ["dbg"]
     assert not b.active_skills()                      # abgelehnt -> bleibt aus
     assert b.messages[-1]["content"] == "weiter"
+
+
+def test_device_permission_denied_in_yolo(tmp_path, monkeypatch):
+    a = make(tmp_path, [], auto_approve=True)
+    a.ws.device_snapshot["ha"] = {"ha-test": ["light.desk", "off", ["turn_on"]]}
+    ui = FakeUI()
+
+    async def deny(name, args, title, body, decision):
+        assert "light.desk" in body and "Einschalten" in body
+        return "no"
+
+    monkeypatch.setattr(ui, "ask_permission", deny)
+    monkeypatch.setattr(tools.devices, "control", lambda *a, **kw: pytest.fail("unexpected control"))
+    request = {"name": "control_device", "id": "test",
+               "arguments": {"device_id": "ha-test", "action": "turn_on"}}
+    result, ok, declined = asyncio.run(a._run_tool(request, ui))
+    assert declined and not ok and result.startswith("DECLINED")
+
+
+def test_chat_only_blocks_text_tools(tmp_path):
+    a = make(tmp_path, [say('<tool_call>{"name":"run_shell","arguments":{"command":"dir"}}</tool_call>')],
+             caps=())
+    ui = run(a)
+    assert a.tool_schemas() == [] and not ui.tools and len(a.client.requests) == 1
+    assert "Nur Chat" in a.capabilities_text()
+
+
+def test_no_vision_preflight_and_forged_call(tmp_path):
+    a = make(tmp_path, [call("camera_view")], caps=("tools",))
+    assert "camera_view" not in a.tool_names()
+    assert "Vision fehlt" in run(a, "Öffne die Kamera").infos[0]
+    assert not a.client.requests
+    ui = run(a)
+    assert not ui.tools and len(a.client.requests) == 1
+
+
+def test_camera_one_request_only(tmp_path, monkeypatch):
+    from dgkn_code import computer
+    monkeypatch.setattr(computer, "find_spec", lambda name: True)
+    monkeypatch.setattr(computer, "capture", lambda name: ("encoded", None))
+    a = make(tmp_path, [call("camera_view"), say("fertig"), say("ok")], caps=("vision", "tools"))
+    run(a)
+    run(a)
+    assert a.client.requests[1]["messages"][-1]["images"] == ["encoded"]
+    assert not any("images" in m for m in a.messages + a.client.requests[2]["messages"])
+
+
+def test_computer_requires_explicit_model(tmp_path, monkeypatch):
+    from dgkn_code import computer
+    a = make(tmp_path, [], caps=("tools", "vision"))
+    monkeypatch.setattr(computer, "sys", type("Platform", (), {"platform": "win32"}))
+    monkeypatch.delenv("DGKN_COMPUTER_MODELS", raising=False)
+    assert "screen_view" in a.tool_names() and "desktop_click" not in a.tool_names()
+    monkeypatch.setenv("DGKN_COMPUTER_MODELS", a.cfg["model"])
+    assert "desktop_click" in a.tool_names()
+    a.cfg["host"] = "https://example.com"
+    assert not a.tool_names().intersection(computer.VISUAL)
+
+
+def test_changed_target_cannot_click(monkeypatch):
+    from dgkn_code import computer
+    before = computer.Image.new("RGB", (200, 200))
+    after = before.copy()
+    after.putpixel((100, 100), (255, 255, 255))
+    monkeypatch.setattr(computer, "_screen", lambda: after)
+    with pytest.raises(ValueError, match="geändert"):
+        computer.click((computer.time.monotonic(), before), 500, 500)
+
+
+def test_rule_respects_denial(tmp_path, monkeypatch):
+    a = make(tmp_path, [], auto_approve=True)
+    a.cfg["device_profiles"] = {"ha-test": {"rule": ["changed", "turn_on"]}}
+    a.ws.device_snapshot["ha"] = {"ha-test": ["light.desk", "on", ["turn_on"]]}
+    monkeypatch.setattr(tools.devices, "_sources", lambda: {
+        "ha": lambda: [("ha-test", "light.desk", "off", ["turn_on"], None)]})
+    ui = FakeUI()
+    asked = []
+
+    async def permission(name, *args):
+        asked.append(name)
+        return "yes" if name == "scan_devices" else "no"
+
+    monkeypatch.setattr(ui, "ask_permission", permission)
+    result = asyncio.run(a._run_tool({"name": "scan_devices", "id": "test", "arguments": {}}, ui))
+    assert asked == ["scan_devices", "control_device"] and result[2]
+
+
+def test_recycle_denial_stops_batch(tmp_path, monkeypatch):
+    file = tmp_path / "demo.txt"
+    file.write_text("test")
+    reply = call("trash_path", path="demo.txt")
+    reply[0]["message"]["tool_calls"].extend(call("run_shell", command="dir")[0]["message"]["tool_calls"])
+    a = make(tmp_path, [reply], auto_approve=True)
+    ui = FakeUI()
+
+    async def deny(name, args, title, body, decision):
+        assert name == "trash_path" and str(file) in body and decision.danger
+        return "no"
+
+    monkeypatch.setattr(ui, "ask_permission", deny)
+    asyncio.run(a.run("Lösche demo.txt", ui))
+    assert file.exists() and ui.tools == ["trash_path"]
+
+
+def test_install_two_apps(tmp_path, monkeypatch):
+    from dgkn_code import maintenance
+    monkeypatch.setattr(maintenance, "winget", lambda: "winget.exe")
+    installed = set()
+
+    def winget(exe, action, package):
+        if action == "install":
+            installed.add(package)
+        return (0 if package in installed else maintenance.NO_MATCH), package
+
+    monkeypatch.setattr(maintenance, "_run", winget)
+    a = make(tmp_path, [call("windows_package", action="install", package=p)
+                        for p in ("Vendor.First", "Vendor.Second")] + [say("Fertig")])
+    ui = run(a, "Installiere First und Second")
+    assert installed == {"Vendor.First", "Vendor.Second"}
+    assert ui.tools == ["windows_package", "windows_package"]

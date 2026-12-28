@@ -1,11 +1,11 @@
-![dgkn Code v1.0.001 – lokal mit Ollama für Windows 10/11 und Python 3.10+](docs/screenshots/header.png)
+![dgkn Code v1.2.0 – lokal mit Ollama für Windows 10/11 und Python 3.10+](docs/screenshots/header.png)
 
 <p align="center">
   <a href="#start"><img src="docs/badges/brand.png" width="224" alt="dgkn@Labs Code"></a>
 </p>
 
 <p align="center">
-  <a href="dgkn_code/config.py"><img src="docs/badges/version.png" width="94" alt="Version 1.0.001"></a>
+  <a href="dgkn_code/config.py"><strong>Version 1.2.0</strong></a>
   <a href="#installation"><img src="docs/badges/python.png" width="112" alt="Python 3.10+"></a>
   <a href="LICENSE"><img src="docs/badges/license.png" width="66" alt="MIT-Lizenz"></a><br>
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg" alt="Ollama"></a>
@@ -41,6 +41,9 @@ Mit F4 prüfst du die Änderungen und die Testausgaben.
 ## Inhalt
 
 - [Highlights](#highlights)
+- [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
+- [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
+- [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
 - [Start](#start)
 - [Bedienung](#bedienung)
@@ -62,6 +65,7 @@ Mit F4 prüfst du die Änderungen und die Testausgaben.
 
 ## Highlights
 
+- **[Geräte erkennen und steuern](#geräte-erkennen-und-steuern)** mit Änderungsvergleich und Freigabe pro Aktion.
 - **100 % lokal:** läuft mit Ollama-Modellen auf deinem Rechner, auch ohne Internet.
 - **Echte Werkzeuge:** Dateien lesen, schreiben und editieren, `glob`/`grep`, PowerShell-Befehle,
   Webseiten abrufen – mit Diff-Vorschau vor jeder Änderung.
@@ -79,6 +83,100 @@ Mit F4 prüfst du die Änderungen und die Testausgaben.
 - **Bedienbar wie ein Profi-Tool:** Textual-TUI mit Pferdeporträt, Matrix-Intro, durchsuchbarem
   Befehlsmenü (F1) und Befehlen in normaler Sprache.
 
+## Programme installieren und Dateien entfernen
+
+Mit einem Modell mit nativem Tool-Calling kannst du beispielsweise schreiben:
+
+- „Installiere Git und Visual Studio Code. Prüfe danach beide Installationen.“
+- „Welche Version von VLC ist installiert? Deinstalliere VLC nach meiner Bestätigung.“
+- „Zeig mir den Inhalt von build und verschiebe den Ordner danach in den Papierkorb.“
+
+Unter Windows nutzt `windows_package` den App Installer (WinGet) aus dem WindowsApps-Ordner.
+DGKN sucht nach Namen, verwendet für Änderungen eine exakte Paket-ID aus der Quelle
+`winget` und prüft den Zustand vor und nach jeder Änderung. Bei mehreren Treffern
+soll das Modell nachfragen. Jede Suche und jede Änderung benötigt eine Bestätigung.
+Bei einem Fehler stoppt der laufende Auftrag. Bereits installierte Programme bleiben
+erhalten. Paketquellen und Downloads können Internet benötigen, auch bei lokalen Modellen.
+Falls eine Quellenvereinbarung aussteht, prüfe sie zuerst interaktiv mit `winget source list`
+und einer Suche im Terminal. DGKN akzeptiert keine Lizenzbedingungen automatisch.
+
+`trash_path` verschiebt jeweils eine Datei oder einen Ordner samt Inhalt im Projekt
+in den Papierkorb. Kontrolliere besonders bei Ordnern den vollständigen Zielpfad.
+Die Projektwurzel, direkte sensible Pfade, Links, Platzhalter und Pfade außerhalb des
+Projekts sind gesperrt. Der Inhalt eines Ordners wird nicht auf einzelne sensible Dateien
+geprüft. Ein Wiederherstellen erfolgt über den Papierkorb des Betriebssystems.
+Die Freigaben dieser Werkzeuge gelten auch im YOLO-Modus. Separat ausgeführte
+Shell-Befehle haben eigene Regeln und können Dateien endgültig löschen.
+
+## USB und ESP live erkennen
+
+In vertrauten Arbeitsordnern prüft die Oberfläche alle zwei Sekunden lokal die seriellen
+Ports und unter Windows und Linux zusätzlich USB-Geräte. `/ports` zeigt den letzten Stand.
+`/ports off` schaltet die Erkennung dauerhaft aus, `/ports on` wieder ein. Sie funktioniert
+auch ohne Vision und ohne Modellaufruf. Beim Anstecken erscheint eine Meldung im Terminal.
+Ein Board kann sowohl als USB-Gerät als auch als serieller Port auftauchen.
+
+- Espressif-VID `303A` weist auf Espressif-Hardware hin. Eine genaue Chipversion lässt
+  sich daraus allein nicht bestimmen.
+- Bei CP210x, CH340, CH9102 und FT232 ist nur der USB-Seriell-Adapter bekannt. Ohne
+  passenden Treiber oder Datenkabel erscheint eventuell kein COM-Port.
+- Die passive Erkennung öffnet keinen Port, flasht nichts und sendet keine Daten ans
+  Modell. Für einen bestätigten Modellscan frage „Welche Geräte sind angeschlossen?“.
+  Erst dieser Scan wertet auch die gespeicherten `/watch`-Regeln aus.
+
+## Was kann mein Modell?
+
+Ab 1.1.0 zeigt DGKN beim Start, beim Modellwechsel und mit `/caps` die Angaben aus
+Ollamas `/api/show` und die Freigaben dieses Rechners. Beispiel für ein Coding-Modell
+mit Tool-Calling ohne Vision:
+
+```text
+Native Werkzeuge aktiv
+Geräte · mit Bestätigung
+Bildschirm · gesperrt (Vision fehlt)
+Kamerabild · gesperrt (Vision fehlt)
+Desktop-Klick · gesperrt (Vision fehlt)
+```
+
+| Voraussetzung | Funktion |
+|---|---|
+| Keine Meldung von `tools` | Nur Chat. Auch als Text ausgegebene Werkzeugaufrufe lösen keine Aktionen aus. |
+| `tools` | Werkzeuge für Code, Dateien, Shell und Geräte. Akkustand und Sensorwerte brauchen keine Bilderkennung. |
+| `tools` + `vision` | Einzelbilder von Kamera oder Windows-Hauptbildschirm an ein lokales Modell senden. |
+| Zusätzlich Computer-Use-Freigabe | Ein bestätigter Linksklick auf dem Windows-Hauptbildschirm pro aktueller Aufnahme. |
+| `thinking` | Unterstützt den Denkmodus. Das gibt keine weiteren Werkzeuge frei. |
+
+Die Modellangaben zeigen, welche Eingaben Ollama akzeptiert. Sie belegen keine zuverlässige
+Maussteuerung. DGKN prüft häufige direkte Anfragen vor der ersten Modellanfrage, filtert
+Werkzeuge und blockiert unzulässige Geräteaufrufe vor der Ausführung. Die Sprachprüfung
+erkennt nur ausgewählte Formulierungen. Diese Grenzen gelten für die integrierten Werkzeuge.
+Shell, Plugins und selbst gestartete Programme können eigene Hardwarezugriffe haben.
+
+### Bildschirm, Kamera und Desktop
+
+Für die Kamera im Projektordner optional `python -m pip install -e ".[vision]"` ausführen.
+„Was zeigt die Kamera?“ fordert ein Bild von Kamera 0 an. „Was siehst du auf meinem
+Bildschirm?“ erfasst den Hauptbildschirm. Bestätige erst, wenn keine privaten Inhalte
+sichtbar sind. Für das Zielfenster bleiben nach Bestätigung drei Sekunden zum Wechseln.
+Das Bild geht einmal an die nächste Modellanfrage. DGKN speichert die Bilddaten nicht im
+Chat oder Audit-Log. Die Antwort kann Bildinhalte enthalten. Verwende einen rein lokalen
+Ollama-Dienst ohne Weiterleitung. DGKN sperrt externe Hosts und erkannte Cloud-Modelle.
+
+**Desktop-Klicks sind experimentell und standardmäßig aus.** Nur für ein Modell mit
+nachgewiesener visueller Zielerkennung aktivieren. Exakten Modellnamen aus `/models`
+eintragen, mehrere Namen mit Komma trennen.
+
+```powershell
+$env:DGKN_COMPUTER_MODELS = "dein-getestetes-modell:tag"
+dgkn
+```
+
+Beispiel „Klicke auf die Registerkarte Ansicht“. Prüfe die Zielkoordinaten (0 bis 999 je
+Achse, Ursprung oben links) und wechsle nach jeder Bestätigung wieder zum Ziel.
+Bei geänderter Umgebung des Klickpunkts, abweichender Auflösung oder nach 90 Sekunden
+bricht DGKN ab. Ein gleich aussehendes Ziel kann trotzdem falsch sein. Nur an unkritischen
+Fenstern testen. Es gibt keine automatische Tastatureingabe und keine Dauerkamera.
+
 ## Installation
 
 Voraussetzungen: **Windows 10/11**, **Python 3.10+** und **[Ollama](https://ollama.com/download)**.
@@ -90,17 +188,17 @@ winget install Ollama.Ollama
 ollama pull qwen2.5-coder:7b
 ```
 
-Modelle mit Tool-Calling (z. B. Qwen2.5-Coder, Qwen3, Llama 3.1+) funktionieren am besten. Modelle
-ohne diese Fähigkeit nutzen automatisch ein Text-Tool-Protokoll als Fallback.
+Für Agentenaufgaben ein Modell mit nativem Tool-Calling wählen. Mit `/caps` die Freigaben prüfen.
 
 ### 2. dgkn Code installieren
 
 ```powershell
-# Im entpackten Projektordner mit pyproject.toml ausführen
-pip install -e .
+git clone https://github.com/dogenc/dgkn-code-local.git
+cd dgkn-code-local
+python -m pip install -e .
 ```
 
-Die Abhängigkeiten (`textual`, `httpx`, `textual-image`, `pillow`) werden automatisch mitinstalliert.
+Die Abhängigkeiten (`textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
 
 ## Start
 
@@ -119,6 +217,9 @@ Am besten in **Windows Terminal** (Truecolor, Unicode).
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/ports [on/off]` | Lokale USB- und COM-Erkennung |
+| `/caps` | Fähigkeiten und Sperrgründe des aktiven Modells |
+| `/device` · `/watch` | Gerätenamen und Regeln verwalten |
 | `/model` | Modell-Auswahlliste (`/model name` direkt) |
 | `/set temperature 0.7` · `/set num_ctx 32k` | Parameter ändern (dauerhaft gespeichert) |
 | `F1` oder Klick oben rechts | Durchsuchbares Befehlsmenü mit Beschreibungen |
@@ -241,7 +342,7 @@ Lokale Modelle kennen kein echtes „Effort“ wie Claude. DGKN baut es aus dem,
 ## Skills und Plugins
 
 Skills sind Anleitungen in Markdown (`SKILL.md`), z.B. für systematisches Debuggen, TDD oder Planen. Sie
-funktionieren mit **jedem** Modell, denn es ist nur Text. Format wie bei Claude Code, damit laufen Pakete wie
+benötigen zum automatischen Laden ein Modell mit Tool-Calling. Format wie bei Claude Code, damit laufen Pakete wie
 [obra/superpowers](https://github.com/obra/superpowers) oder [anthropics/skills](https://github.com/anthropics/skills).
 
 ```
@@ -322,11 +423,102 @@ Außerdem gilt:
 
 ## Tools des Agenten
 
-`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `use_skill` (nur wenn Skills installiert sind)
+`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `windows_package` · `trash_path` · `screen_view` · `camera_view` · `desktop_click` · `scan_devices` · `control_device` · `use_skill` (nur wenn Skills installiert sind)
 
 HTTPS-Abrufe nutzen den Windows-Zertifikatsspeicher, so klappen sie auch hinter Virenscannern, die HTTPS prüfen.
 
-Modelle mit Ollama-Fähigkeit `tools` nutzen natives Tool-Calling, alle anderen ein Text-Protokoll als Fallback.
+Nur Modelle mit gemeldeter `tools`-Fähigkeit dürfen Werkzeuge nutzen. Geräte und Bilder erfordern native Aufrufe.
+
+### Geräte erkennen und steuern
+
+Frage zum Beispiel „Welche Geräte sind angeschlossen?“, stecke ein Gerät ein und frage
+„Was ist neu?“. `scan_devices` vergleicht mit dem letzten erfolgreichen Scan im laufenden
+Arbeitsbereich. `+` bedeutet neu, `-` entfernt, `~` geändert und `=` unverändert.
+Beim ersten Scan sind alle Geräte neu. Eine physische Hardware kann mehrere Einträge haben.
+Die Liste hinter dem Status nennt die verfügbaren Aktionen für `control_device`.
+
+| Schnittstelle | Was geht? |
+| --- | --- |
+| Windows Plug & Play | Übersicht und Treiberstatus u. a. für USB, Bluetooth, Netzwerk, Drucker, Audio, Kameras, Speicher und Sensoren. Ein Eintrag garantiert keine aktive Verbindung. |
+| Windows WMI | Bei unterstützten Displays Helligkeit lesen, auf 30 oder 70 Prozent setzen und erneut auslesen. |
+| Linux | USB-Produktnamen aus sysfs. |
+| Serielle Anschlüsse | COM- und USB-Seriell-Ports erkennen, CTS, DSR, RI und CD lesen. Öffnen kann einen Mikrocontroller zurücksetzen. |
+| Android | Mit Android SDK Platform-Tools im PATH und autorisiertem Debugging Akku und Version lesen, Home, Zurück und Lautstärke bedienen. Auch bereits verbundene Netzwerkziele und Emulatoren sind sichtbar. |
+| Home Assistant | Status freigegebener Entitäten lesen. Lampen, Schalter, Lüfter und input_boolean ein- oder ausschalten und den aktuellen Status abfragen. |
+
+**Beispiel für lokales Home Assistant mit PowerShell** (nach der Installation in einem neuen Terminal).
+Adresse und Entitäten ersetzen. Verwende nur einen eigenen vertrauenswürdigen Server,
+möglichst HTTPS, und ein Konto mit möglichst wenig Rechten. Für reinen Offline-Betrieb
+müssen auch die verwendeten Integrationen lokal funktionieren.
+
+```powershell
+$env:DGKN_HA_URL = "https://ha.example.org"
+$env:DGKN_HA_ENTITIES = "light.schreibtisch,sensor.temperatur"
+$env:DGKN_HA_TOKEN = (Get-Credential -UserName "HomeAssistant" -Message "Token als Passwort eingeben").GetNetworkCredential().Password
+try { dgkn } finally { Remove-Item Env:DGKN_HA_TOKEN }
+```
+
+Frage „Schalte die Schreibtischlampe ein und prüfe den Zustand“. Der Adapter liest die
+Zustandsliste des Servers und filtert sie lokal vor der Übergabe an das Modell.
+Ohne gesetzte URL bleibt der Adapter aus. Eine Rückmeldung direkt nach dem Schalten kann
+noch den alten Zustand zeigen.
+
+Beide Tools fragen auch mit YOLO jedes Mal nach. Prüfe Ziel und Wirkung, besonders bei
+Schaltern und Automationen. Die Freigaben gelten für diese Tools. Shell und selbst
+ausgeführter Code haben eigene Rechte. Nutze nur vertrauenswürdige Projekte und lasse YOLO
+bei angeschlossener Hardware aus. Gerätenamen und Ergebnisse können im Verlauf und
+Audit-Log stehen. Das Token gehört weder in den Chat noch in Projektdateien.
+
+### Gerätegedächtnis und Regeln
+
+Nach dem ersten Scan die tatsächliche ID aus der Ausgabe einsetzen. Beispiele:
+
+```text
+/device ha-0123456789ab Schreibtisch
+/watch ha-0123456789ab changed
+/watch serial-0123456789ab added signals
+/device
+```
+
+`/device` listet gespeicherte Namen und Regeln aus der benutzerweiten `config.json`.
+Eine Regel pro ID reagiert auf `added`, `removed` oder `changed` und meldet das Ereignis.
+Optional folgt eine für das Gerät verfügbare Aktion, die DGKN zur Bestätigung vorlegt.
+Bei `removed` ist nur eine Meldung möglich. Der erste Scan je Quelle bildet den
+Vergleichsstand. Regeln laufen bei weiteren bestätigten Scans, ohne Hintergrundüberwachung.
+`/watch ID -` löscht die Regel, `/device ID -` das Profil. IDs können sich beim
+Umstecken ändern, besonders bei ADB-Verbindungen. Ein Profil erteilt keine Freigabe.
+
+### Geräte-Plugins
+
+Installierte Python-Pakete können Adapter über einen Entry Point in ihrer `pyproject.toml`
+bereitstellen. Dieses Beispiel registriert ein Modul namens `mein_adapter`:
+
+```toml
+[project.entry-points."dgkn.devices"]
+lampe = "mein_adapter"
+```
+
+```python
+# mein_adapter.py – Demo ohne echte Hardware
+state = "off"
+
+def discover():
+    yield "demo-1", "Leselampe", state, ["status", "turn_on", "turn_off"]
+
+def control(uid, action):
+    global state
+    if uid != "demo-1" or action not in ("turn_on", "turn_off"):
+        raise ValueError("Unbekannte Aktion")
+    state = "on" if action == "turn_on" else "off"
+    return state
+```
+
+Im selben Python-Umfeld installieren und vor dem Start mit
+`$env:DGKN_DEVICE_PLUGINS = "lampe"` aktivieren. Mehrere Namen mit Komma trennen.
+`discover()` liefert stabile ID, Anzeigenamen, Zustand und erlaubte Aktionen.
+`status` verwendet den frisch ermittelten Zustand. Für `turn_on` und `turn_off` ruft
+DGKN nach Bestätigung `control(uid, action)` auf. Plugins laufen mit den Rechten von
+DGKN. Nur geprüfte Pakete aktivieren und im Adapter Zeitlimits für Gerätezugriffe setzen.
 
 ## Projekt-Anweisungen
 
@@ -345,6 +537,9 @@ Code in `dgkn_code/`:
 | Datei | Aufgabe |
 |---|---|
 | `app.py` | Textual-TUI, Dialoge, Befehle, Kopfzeile |
+| `maintenance.py` | WinGet und Papierkorb |
+| `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
+| `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `agent.py` | Agenten-Schleife, Tool-Calls, Effort, Schleifen-Schutz |
 | `tools.py` | Werkzeuge: Dateien, Suche, Shell, Web |
 | `skills.py` | Skills & Plugin-Befehle installieren, finden, verwalten |

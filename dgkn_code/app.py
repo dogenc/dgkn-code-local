@@ -64,6 +64,10 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/skill", "<name> [aufgabe]", "Einen Skill gezielt für eine Aufgabe nutzen"),
     ]),
     ("Modell & Parameter", [
+        ("/caps", "", "Modellfähigkeiten und gesperrte Aktionen anzeigen"),
+        ("/ports", "[on|off]", "Lokale USB- und COM-Erkennung anzeigen oder umschalten"),
+        ("/device", "[ID Name]", "Gerätenamen speichern oder Profile anzeigen"),
+        ("/watch", "[ID Ereignis Aktion]", "Regel beim Gerätescan speichern"),
         ("/model", "[name]", "Modell wählen (Name direkt oder Auswahlliste)"),
         ("/models", "", "Installierte Ollama-Modelle anzeigen"),
         ("/params", "", "Aktuelle Parameter anzeigen"),
@@ -93,10 +97,13 @@ for _grp, _items in COMMAND_GROUPS:
         COMMANDS.setdefault(_name.split()[0], (f"{_arg}  –  {_desc}" if _arg else _desc))
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 TOOL_LABEL = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit", "list_dir": "List",
-              "glob": "Glob", "grep": "Grep", "run_shell": "Shell", "fetch_url": "Fetch", "use_skill": "Skill",
+              "glob": "Glob", "grep": "Grep", "run_shell": "Shell", "scan_devices": "Geräte", "control_device": "Geräteaktion", "fetch_url": "Fetch", "use_skill": "Skill",
+              "windows_package": "WinGet", "trash_path": "Papierkorb",
+              "screen_view": "Bildschirm", "camera_view": "Kamera", "desktop_click": "Klick",
               "find_skills": "Skill-Suche", "install_skill": "Skill-Vorschlag"}
 TOOL_ARG = {"read_file": "path", "write_file": "path", "edit_file": "path", "list_dir": "path",
-            "glob": "pattern", "grep": "pattern", "run_shell": "command", "fetch_url": "url", "use_skill": "name",
+            "glob": "pattern", "grep": "pattern", "run_shell": "command", "control_device": "action", "fetch_url": "url", "use_skill": "name",
+            "windows_package": "package", "trash_path": "path",
             "find_skills": "query", "install_skill": "source"}
 EFFORT_STYLE = {"low": T.MUTED, "medium": T.SOFT, "high": T.AMBER, "max": f"bold {T.PINK}"}
 EFFORT_ALIAS = {"niedrig": "low", "l": "low", "mittel": "medium", "m": "medium", "normal": "medium",
@@ -997,6 +1004,8 @@ class DGKNApp(App):
         if model:
             self.cfg["model"] = model
         self.ws = tools.Workspace(cwd)
+        self._ports = {}
+        self._ports_busy = False
         os.chdir(self.ws.cwd)
         self.client = Ollama(self.cfg["host"])
         self.agent: Agent | None = None
@@ -1111,6 +1120,7 @@ class DGKNApp(App):
 
     async def switch_model(self, model: str, announce: bool = True) -> None:
         info = await self.client.model_info(model)
+        self.cfg["_remote"] = bool(info["show"].get("remote_host") or info["show"].get("remote_model"))
         self.cfg["model"] = model
         self.max_ctx = info["context_length"]
         size = next((m.get("size", 0) for m in self.models_cache if m["name"] == model), 0)
@@ -1139,9 +1149,8 @@ class DGKNApp(App):
             self.agent.refresh_system()
         self.topbar.refresh()
         if announce:
-            caps = ", ".join(info["capabilities"])
-            mode = "natives Tool-Calling" if self.agent.native_tools else "Text-Tool-Protokoll (Fallback)"
-            await self.info(f"Modell: {model}\nFähigkeiten: {caps} · {mode} · max. Kontext {fmt_k(self.max_ctx)}"
+            caps = self.agent.capabilities_text()
+            await self.info(f"{caps}\nMax. Kontext {fmt_k(self.max_ctx)}"
                             + auto_note)
 
     # ------------------------------------------------------------ Hardware & Rechner
@@ -1176,6 +1185,27 @@ class DGKNApp(App):
     def _poll_tick(self) -> None:
         if self.hw_static is not None:
             self.poll_hw()
+        if self.ws.trusted and self.cfg.get("hotplug", True) and not self._ports_busy:
+            self._ports_busy = True
+            self.poll_ports()
+
+    @work(group="ports")
+    async def poll_ports(self) -> None:
+        previous = self._ports
+        try:
+            current, notices = await asyncio.to_thread(tools.devices.hotplug, previous)
+            if previous is not self._ports or not self.ws.trusted or not self.cfg.get("hotplug", True):
+                return
+            self._ports = current
+            if not previous and current.get("serial"):
+                notices = ["Seriell · " + s for s in current["serial"].values()]
+            if notices:
+                await self.info("\n".join(notices[:8]) + "\n/ports · lokale Übersicht")
+        except Exception as exc:
+            self.notify(f"Geräteerkennung pausiert · {exc}", severity="warning")
+            self.cfg["hotplug"] = False
+        finally:
+            self._ports_busy = False
 
     @work(exclusive=True, group="hwpoll")
     async def poll_hw(self) -> None:
@@ -1351,7 +1381,7 @@ class DGKNApp(App):
             t.append("  " + " ".join(x for x, k in (("Tools", "tools"), ("Think", "thinking"), ("Vision", "vision"))
                                      if k in caps), style="#6f6a99")
             if "tools" not in caps:
-                t.append(" (Text-Tools)", style="#6f6a99")
+                t.append(" (Nur Chat)", style="#6f6a99")
             rows[m["name"]] = t
 
         await asyncio.gather(*(one(m) for m in models))
@@ -1369,8 +1399,8 @@ class DGKNApp(App):
             t.append("  " if i == 0 else " · ", style=MUTED)
             t.append(k, style=f"bold {ACCENT2}")
             t.append(f" {v}", style=MUTED)
-        if self.agent and not self.agent.native_tools:
-            t.append("\n  Modell ohne natives Tool-Calling – nutze Text-Tool-Protokoll", style="#ffc04d")
+        if self.agent:
+            t.append("\n" + self.agent.capabilities_text(), style="#cfcaf0")
         await self._add(Static(t, classes="info"))
 
     # ------------------------------------------------------------ Sitzung sichern & fortsetzen
@@ -1415,6 +1445,7 @@ class DGKNApp(App):
         config.save(self.cfg)
         await self.log_view.remove_children()
         await self._replay(self.agent.messages)
+        await self.info(self.agent.capabilities_text())
         if self.agent.report:
             await self._add(ResultLine(self.agent.report))
         await self.info(f"↩ Sitzung fortgesetzt – {meta.get('turns', 0)} Aufgaben, Stand "
@@ -1493,7 +1524,7 @@ class DGKNApp(App):
         c = self.cfg
         params = f"ctx {fmt_ctx(c['num_ctx'])} · temp {c['temperature']} · think {'an' if c['think'] else 'aus'}"
         if self.agent and not self.agent.native_tools:
-            params += " · Text-Tools"
+            params += " · Nur Chat"
         await self._add(build_banner(short_model(c["model"]), params, short_path(self.ws.cwd, 70)))
 
     # ------------------------------------------------------------ Log-Helfer
@@ -1765,6 +1796,26 @@ class DGKNApp(App):
         c = self.cfg
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
+        elif cmd == "/ports":
+            if not self.ws.trusted:
+                return await self.error("Arbeitsordner nicht vertraut.")
+            if args:
+                if args[0] not in ("on", "off"):
+                    return await self.error("/ports [on|off]")
+                self.cfg["hotplug"] = args[0] == "on"
+                self._ports = {}
+                config.save(self.cfg)
+            if not self.cfg.get("hotplug", True):
+                return await self.info("Lokale Geräteerkennung aus · /ports on")
+            rows = [v for group in self._ports.values() for v in group.values()]
+            await self.info("USB und serielle Geräte · alle 2 Sekunden · /ports off\n" +
+                            ("\n".join(rows) or "Noch keine Geräte erkannt."))
+        elif cmd == "/caps":
+            await self.info(self.agent.capabilities_text() if self.agent else "Kein Modell geladen.")
+        elif cmd in ("/device", "/watch"):
+            if not self.ws.trusted:
+                return await self.error("Arbeitsordner nicht vertraut.")
+            await self.info(tools.devices.profile(self.ws, c, cmd, args))
         elif cmd == "/help":
             t = Table.grid(padding=(0, 2))
             t.add_column(style=f"bold {ACCENT2}", min_width=16)
@@ -1879,6 +1930,9 @@ class DGKNApp(App):
                 self.client = Ollama(val)
                 if self.agent:
                     self.agent.client = self.client
+                    self.agent.capabilities = []
+                    self.agent.refresh_system()
+                    await self.info("Host geändert · Werkzeuge gesperrt bis zur Modellwahl mit /model.")
             await self.info(f"{key} = {val}{note}")
         elif cmd == "/think":
             c["think"] = (args[0].lower() in ("on", "an", "1", "true")) if args else not c["think"]
@@ -2333,6 +2387,8 @@ class DGKNApp(App):
 
     async def _change_dir(self, target: Path, trusted: bool) -> None:
         self.save_state()                 # Stand des alten Ordners sichern
+        self._ports = {}
+        self.ws.device_snapshot.clear()
         self.ws.cwd = target
         self.ws.trusted = trusted
         os.chdir(target)

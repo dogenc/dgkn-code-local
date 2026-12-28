@@ -41,7 +41,7 @@ def test_read_outside_asks(ws):
 
 
 def test_read_outside_asks_even_in_yolo(ws):
-    assert not P().assess(ws, "list_dir", {"path": "C:/Windows"}, cfg(auto_approve=True)).allowed
+    assert not P().assess(ws, "list_dir", {"path": str(ws.cwd.parent / "Windows")}, cfg(auto_approve=True)).allowed
 
 
 def test_secret_always_danger(ws):
@@ -119,10 +119,12 @@ def test_trust_store(tmp_path, monkeypatch):
     assert security.remove_trusted(proj) and not security.is_trusted(proj)
 
 
-def test_folder_warnings():
+def test_folder_warnings(monkeypatch, tmp_path):
     assert security.folder_warnings(Path.home())
-    assert security.folder_warnings(Path("C:/"))
-    assert security.folder_warnings(Path("C:/Windows/System32"))
+    assert security.folder_warnings(Path(Path.home().anchor))
+    system = tmp_path / "Windows"
+    monkeypatch.setenv("SystemRoot", str(system))
+    assert security.folder_warnings(system / "System32")
     assert not security.folder_warnings(Path.home() / "DGKN-Code")
 
 
