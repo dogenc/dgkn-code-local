@@ -16,16 +16,27 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-**GPU, VRAM und RAM direkt im Terminal.** Mit `F2` blendest du das Hardware-Dashboard
-ein oder aus. Auch im kleinen Fenster siehst du die Auslastung während der Arbeit.
-
-![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM](docs/screenshots/compact.png)
-
-*Beispiel mit simulierten Hardwarewerten. [Großes Dashboard mit Kontextregler ansehen](#dashboard-f2-oder-dash-einaus).*
-
 Beschreibe deine Aufgabe im Terminal. **dgkn Code Local** durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
+
+## Dashboard im Vergleich
+
+Mit `F2` blendest du das [Hardware-Dashboard](#dashboard-f2-oder-dash-einaus) ein oder aus.
+Die Ansicht passt sich automatisch an die Fenstergröße an. Beide Bilder zeigen simulierte Messwerte.
+
+### Vollständige Ansicht
+
+Ab **100 Spalten und 28 Zeilen** siehst du links GPU, VRAM, CPU und RAM.
+Rechts kannst du die Kontextlänge einstellen und den Speicherbedarf deines Modells prüfen.
+
+![Vollständiges Dashboard mit GPU-Last, VRAM- und RAM-Balken, Kontextregler und Testbericht](docs/screenshots/main.png?v=514ec2c)
+
+### Kompakte Ansicht
+
+In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile sichtbar.
+
+![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM in einer Zeile](docs/screenshots/compact.png)
 
 ## Inhalt
 
@@ -240,15 +251,11 @@ Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt 
 
 ## Dashboard (F2 oder `/dash` ein/aus)
 
-Ab **100 Spalten und 28 Zeilen** zeigt die CLI die vollständige Ansicht.
-Bei weniger Platz bleiben die Hardwarewerte in einer Zeile sichtbar. In sehr schmalen
-Fenstern erscheinen die Speicherwerte als Prozentangaben. Mit `/usage` bekommst du weitere Details.
+[Beide Ansichten vergleichen](#dashboard-im-vergleich) · [Vollständig](#vollständige-ansicht) · [Kompakt](#kompakte-ansicht)
 
-![CLI mit GPU- und RAM-Balken, Ollama-Speicher, Kontextregler und Testbericht](docs/screenshots/main.png)
-
-*Die Screenshots zeigen eine simulierte Sitzung. Die CLI aktualisiert die Messwerte ungefähr
-alle zwei Sekunden. GPU-Last, Temperatur und VRAM-Belegung erfordern aktuell eine NVIDIA-GPU
-mit `nvidia-smi`. Ein Strich bedeutet, dass kein Messwert vorliegt.*
+Die CLI aktualisiert die Messwerte ungefähr alle zwei Sekunden. In sehr schmalen Fenstern
+erscheinen die Speicherwerte als Prozentangaben. GPU-Last, Temperatur und VRAM-Belegung
+erfordern aktuell eine NVIDIA-GPU mit `nvidia-smi`. Ein Strich bedeutet, dass kein Messwert vorliegt.
 
 - **Links, System live:** GPU-Modell, VRAM-Belegung (lila = Ollama), Temperatur und Last, CPU-Modell mit Kernen und Threads, RAM-Belegung und RAM-Marke, Typ, Takt und Bestückung.
 - **Rechts, Kontext-Regler:** klicken, ziehen, Mausrad oder `←`/`→`. `−`/`+` gehen eine Stufe weiter, `AUTO` setzt die Empfehlung. Die Spur zeigt farbig, welche Kontextlänge komplett in die GPU passt (grün), teilweise auf die CPU wandert (gelb/orange) oder gar nicht passt (rot).
