@@ -950,11 +950,16 @@ class DGKNApp(App):
     /* ---- Responsiv: Textual setzt je nach Fenstergröße -narrow/-medium/-wide und -tiny/-short/-tall
        auf jeden Screen (siehe HORIZONTAL_/VERTICAL_BREAKPOINTS). ---- */
     Dashboard.-off {{ display: none; }}
-    Screen.-short Dashboard, Screen.-tiny Dashboard {{ display: none; }}
-    Screen.-medium Dashboard #sys {{ width: 1fr; max-width: 58; }}
+    #hardware-line {{ display: none; height: 1; width: 1fr; }}
+    Screen.-medium Dashboard, Screen.-narrow Dashboard {{ layout: vertical; height: 7; }}
+    Screen.-short Dashboard, Screen.-tiny Dashboard {{ height: 1; border: none; padding: 0 1; }}
+    Screen.-short Dashboard #sys, Screen.-tiny Dashboard #sys,
+    Screen.-short Dashboard #ctx, Screen.-tiny Dashboard #ctx {{ display: none; }}
+    Screen.-medium #hardware-line, Screen.-narrow #hardware-line,
+    Screen.-short #hardware-line, Screen.-tiny #hardware-line {{ display: block; }}
     Screen.-narrow Dashboard {{ padding: 0 1; }}
-    Screen.-narrow Dashboard #sys {{ display: none; }}
-    Screen.-narrow Dashboard #ctx {{ padding: 0; }}
+    Screen.-medium Dashboard #sys, Screen.-narrow Dashboard #sys {{ display: none; }}
+    Screen.-medium Dashboard #ctx, Screen.-narrow Dashboard #ctx {{ padding: 0; width: 100%; }}
     Screen.-narrow TopBar {{ padding: 0 1; }}
     Screen.-narrow #header-horse, Screen.-tiny #header-horse {{ display: none; }}
     Screen.-tiny TopBar {{ height: 4; }}
@@ -1271,9 +1276,6 @@ class DGKNApp(App):
         config.save(self.cfg)
         if on:
             self.dash.refresh_all()
-            if any(self.dash.screen.has_class(c) for c in ("-short", "-tiny")):
-                self.notify(f"Dashboard an – erscheint, sobald das Fenster mindestens "
-                            f"{self.VERTICAL_BREAKPOINTS[-1][0]} Zeilen hoch ist.", timeout=4)
 
     def action_context(self) -> None:
         if len(self.screen_stack) > 1:

@@ -157,6 +157,40 @@ class CtxSlider(Widget, can_focus=True):
         self._set(len(self.steps) - 1 if i < 0 else i, True)
 
 
+class HardwareLine(Static):
+    """Keep live readings visible when the full system panel doesn't fit."""
+
+    def render(self) -> Text:
+        live = self.app.hw_live
+        if live is None:
+            return Text("Erkenne Hardware …", style=T.MUTED)
+        gpu = f"{live.gpu_util}%" if live.ok else "–"
+        ram = vram = "–"
+        if live.ram_total:
+            used = live.ram_total - live.ram_avail
+            ram = f"{gb(used)}/{gb(live.ram_total)} GB"
+        if live.ok and live.vram_total:
+            vram = f"{gb(live.vram_used)}/{gb(live.vram_total)} GB"
+        elif live.vram_total:
+            vram = f"{gb(live.vram_total)} GB gesamt"
+        if self.size.width < 54:
+            if live.ram_total:
+                ram = f"{1 - live.ram_avail / live.ram_total:.0%}"
+            vram = f"{live.vram_used / live.vram_total:.0%}" if live.ok and live.vram_total else "–"
+        if self.size.width >= 70 and live.ok:
+            gpu += f" · {live.gpu_temp:.0f}°C"
+        line = Text(no_wrap=True, overflow="ellipsis")
+        for label, value, color in (("GPU", gpu, T.CYAN), ("RAM", ram, T.MINT), ("VRAM", vram, T.VIOLET)):
+            if line:
+                line.append("  ")
+            line.append(label + " ", style=f"bold {color}")
+            line.append(value, style=T.TEXT)
+        static = self.app.hw_static
+        if static and static.gpu_name and self.size.width >= line.cell_len + len(static.gpu_name) + 3:
+            line.append(" · " + static.gpu_name, style=T.SOFT)
+        return line
+
+
 class Dashboard(Horizontal):
     DEFAULT_CSS = f"""
     Dashboard {{ height: 6; background: {T.NIGHT}; border-bottom: solid {T.LINE}; padding: 0 2; }}
@@ -172,6 +206,7 @@ class Dashboard(Horizontal):
     """
 
     def compose(self) -> ComposeResult:
+        yield HardwareLine(id="hardware-line")
         yield Static("", id="sys")
         with Vertical(id="ctx"):
             yield Static("", id="ctx-head")
@@ -185,6 +220,7 @@ class Dashboard(Horizontal):
     # ------------------------------------------------------------------ Aktualisieren
     def refresh_all(self, preview_ctx: int | None = None) -> None:
         app: DGKNApp = self.app  # type: ignore[assignment]
+        self.query_one(HardwareLine).refresh()
         self.query_one("#sys", Static).update(self._sys_text(app))
         self._update_ctx(app, preview_ctx)
 
@@ -194,7 +230,7 @@ class Dashboard(Horizontal):
         if s is None:
             t.append("Erkenne Hardware …", style=MUTED)
             return t
-        t.append("GPU  ", style=f"bold {T.MUTED}")
+        t.append("GPU  ", style=f"bold {T.CYAN}")
         t.append(s.gpu_name or "keine dedizierte GPU erkannt", style="bold white")
         if s.gpu_vram:
             t.append(f" · {gb(s.gpu_vram)} GB", style="#cfcaf0")
@@ -202,8 +238,8 @@ class Dashboard(Horizontal):
             tc = "#3dffa8" if li.gpu_temp < 70 else "#ffc04d" if li.gpu_temp < 85 else "#ff5470"
             t.append(f" · {li.gpu_temp:.0f}°C", style=tc)
             t.append(f" · {li.gpu_util}%", style="#cfcaf0")
-        t.append("\nVRAM ", style=f"bold {T.MUTED}")
-        if li and li.vram_total:
+        t.append("\nVRAM ", style=f"bold {T.VIOLET}")
+        if li and li.ok and li.vram_total:
             ov = app.ollama_vram
             frac = li.vram_used / li.vram_total
             col = "#3dffa8" if frac < 0.75 else "#ffc04d" if frac < 0.92 else "#ff5470"
@@ -212,12 +248,12 @@ class Dashboard(Horizontal):
             if ov:
                 t.append(f"  Ollama {gb(ov)}", style="#a77bff")
         else:
-            t.append("–", style=MUTED)
+            t.append("Belegung nicht verfügbar", style=MUTED)
         t.append("\nCPU  ", style=f"bold {T.MUTED}")
         t.append(s.cpu_name or "?", style="white")
         if s.cpu_cores:
             t.append(f" · {s.cpu_cores}C/{s.cpu_threads}T", style="#cfcaf0")
-        t.append("\nRAM  ", style=f"bold {T.MUTED}")
+        t.append("\nRAM  ", style=f"bold {T.MINT}")
         if li and li.ram_total:
             used = li.ram_total - li.ram_avail
             frac = used / li.ram_total

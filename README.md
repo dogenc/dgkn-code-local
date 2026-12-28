@@ -16,13 +16,16 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
+**GPU, VRAM und RAM direkt im Terminal.** Mit `F2` blendest du das Hardware-Dashboard
+ein oder aus. Auch im kleinen Fenster siehst du die Auslastung während der Arbeit.
+
+![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM](docs/screenshots/compact.png)
+
+*Beispiel mit simulierten Hardwarewerten. [Großes Dashboard mit Kontextregler ansehen](#dashboard-f2-oder-dash-einaus).*
+
 Beschreibe deine Aufgabe im Terminal. **dgkn Code Local** durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
-
-![Beispielsitzung mit lokalem Ollama-Modell, Codeänderung und Testbericht](docs/screenshots/main.png)
-
-*Die Screenshots zeigen eine simulierte Sitzung. [32-Sekunden-Demo der früheren Oberfläche ansehen](docs/screenshots/dgkn-Code.gif).*
 
 ## Inhalt
 
@@ -237,7 +240,15 @@ Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt 
 
 ## Dashboard (F2 oder `/dash` ein/aus)
 
-Unter der Kopfzeile steht ein Mini-Dashboard:
+Ab **100 Spalten und 28 Zeilen** zeigt die CLI die vollständige Ansicht.
+Bei weniger Platz bleiben die Hardwarewerte in einer Zeile sichtbar. In sehr schmalen
+Fenstern erscheinen die Speicherwerte als Prozentangaben. Mit `/usage` bekommst du weitere Details.
+
+![CLI mit GPU- und RAM-Balken, Ollama-Speicher, Kontextregler und Testbericht](docs/screenshots/main.png)
+
+*Die Screenshots zeigen eine simulierte Sitzung. Die CLI aktualisiert die Messwerte ungefähr
+alle zwei Sekunden. GPU-Last, Temperatur und VRAM-Belegung erfordern aktuell eine NVIDIA-GPU
+mit `nvidia-smi`. Ein Strich bedeutet, dass kein Messwert vorliegt.*
 
 - **Links, System live:** GPU-Modell, VRAM-Belegung (lila = Ollama), Temperatur und Last, CPU-Modell mit Kernen und Threads, RAM-Belegung und RAM-Marke, Typ, Takt und Bestückung.
 - **Rechts, Kontext-Regler:** klicken, ziehen, Mausrad oder `←`/`→`. `−`/`+` gehen eine Stufe weiter, `AUTO` setzt die Empfehlung. Die Spur zeigt farbig, welche Kontextlänge komplett in die GPU passt (grün), teilweise auf die CPU wandert (gelb/orange) oder gar nicht passt (rot).
