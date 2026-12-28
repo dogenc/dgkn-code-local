@@ -6,6 +6,11 @@
   <a href="#installation"><img src="docs/readme/windows.svg" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg" height="24" alt="Python 3.10+"></a>
   <a href="LICENSE"><img src="docs/readme/license.svg" height="24" alt="MIT-Lizenz"></a>
+  <br>
+  <a href="#android-per-usb-oder-wlan"><img src="docs/readme/adb.svg" height="24" alt="ADB"></a>
+  <a href="#wlan-wechseln"><img src="docs/readme/wlan.svg" height="24" alt="WLAN"></a>
+  <a href="#usb-und-esp-live-erkennen"><img src="docs/readme/esp.svg" height="24" alt="ESP"></a>
+  <a href="#auto-lesen"><img src="docs/readme/auto.svg" height="24" alt="Auto"></a>
 </p>
 
 <p align="center">
