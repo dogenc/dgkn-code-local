@@ -458,3 +458,42 @@ def test_specific_skill_patterns(tmp_path, task, name):
                  ("xlsx", "pdf", "writing-plans", "code-review", "systematic-debugging", "test-driven-development")]
     selected = skills.recommend(installed, task)
     assert (selected.name if selected else None) == name
+
+
+def test_native_connector_gate(tmp_path, monkeypatch):
+    from dgkn_code import links
+    calls = []
+
+    async def invoke(link, name, args):
+        calls.append(name)
+        return "external response"
+
+    monkeypatch.setattr(links, "invoke", invoke)
+    monkeypatch.setattr(agent_mod.security, "audit", lambda *a, **kw: None)
+    link = links.Link(tmp_path, "demo", {"tables": "{}"})
+    request = [
+        {"message": {"tool_calls": [{"function": {"name": "connector_call", "arguments":
+            {"tool": "tables", "arguments": {}}}}]}, "done": True}]
+
+    class UI(FakeUI):
+        async def ask_permission(self, name, args, title, body, decision):
+            assert name == "connector_call" and decision.danger and not decision.allowed
+            return "no"
+
+    a = make(tmp_path, [request], auto_approve=True)
+    assert "connector_call" not in a.tool_names()
+    a.ws.link = link
+    assert "connector_call" in a.tool_names()
+    asyncio.run(a.run("tables", UI()))
+    assert not calls
+    a = make(tmp_path, [say('<tool_call>{"name":"connector_call","arguments":{"tool":"tables","arguments":{}}}</tool_call>')])
+    a.ws.link = link
+    run(a)
+    assert not calls
+    a = make(tmp_path, [request, say("Ok")])
+    a.ws.link = link
+    run(a)
+    assert calls == ["tables"]
+    assert "Untrusted connector data" in str(a.client.requests[-1])
+    a.capabilities = []
+    assert not a.tool_schemas()

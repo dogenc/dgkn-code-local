@@ -35,6 +35,7 @@ class Workspace:
         self.cwd = cwd.resolve()
         self.trusted = trusted
         self.history = history.History()
+        self.link = None
         self.device_snapshot: dict = {}
         self.device_events: list[tuple[str, str, str]] = []
 
@@ -549,7 +550,7 @@ async def start_shell(root: Path, command: str, *, background=False):
                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; " + command]
     else:
         argv = ["bash", "-lc", command]
-    env = {k: v for k, v in os.environ.items() if k != "DGKN_HA_TOKEN"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DGKN_")}
     env.update(PYTHONIOENCODING="utf-8", NO_COLOR="1")
     if background:
         env["PYTHONUNBUFFERED"] = "1"

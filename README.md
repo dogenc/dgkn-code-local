@@ -46,6 +46,9 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
 - [Start](#start)
+- [Agentenarbeit mit drei Modellplätzen](#agentenarbeit-mit-drei-modellplätzen)
+- [Lokales Projektwissen](#lokales-projektwissen)
+- [Konnektoren und MCP](#konnektoren-und-mcp)
 - [GitHub und GitLab verbinden](#github-und-gitlab-verbinden)
 - [Agententeam, Jobs und Checkpoints](#agententeam-jobs-und-checkpoints)
 - [Terminal und Pipelines](#terminal-und-pipelines)
@@ -67,6 +70,10 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Lizenz](#lizenz)
 
 ## Highlights
+
+- **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
+- **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
+- **[MCP und Konnektoren](#konnektoren-und-mcp)** direkt oder über lokale Modelle nutzen.
 
 - **[GitHub und GitLab](#github-und-gitlab-verbinden)** direkt im Terminal lesen und ausgewählte Issues mit dem lokalen Team analysieren.
 - **[Änderungen über mehrere Dateien](#änderungen-über-mehrere-dateien)** gemeinsam planen, testen und zurücknehmen.
@@ -208,7 +215,7 @@ cd dgkn-code-local
 python -m pip install -e .
 ```
 
-Die Abhängigkeiten (`textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
+Die Abhängigkeiten (`mcp`, `textual`, `httpx`, `textual-image`, `pillow`, `pyserial`, `Send2Trash`) werden automatisch mitinstalliert.
 
 ## Start
 
@@ -221,6 +228,178 @@ dgkn --no-intro      # Matrix-Intro beim Start überspringen
 
 Am besten in **Windows Terminal** (Truecolor, Unicode).
 
+## Agentenarbeit mit drei Modellplätzen
+
+Öffne **F1 → Agentenarbeit starten** oder gib den Auftrag direkt ein.
+
+```text
+/agents src/parser.py Behebe den Absturz bei leeren Zeilen.
+```
+
+Wähle nacheinander mit Pfeiltasten und Enter die Modelle für **Planung**,
+**Programmierung** und **Prüfung** aus. Du kannst dieselbe Auswahl dreimal treffen.
+Esc bricht die Auswahl ab. Vor der dritten Bestätigung startet kein Auftrag.
+Die Modelle arbeiten nacheinander, damit der Programmierer den Plan und der Prüfer
+den tatsächlichen Diff erhält. Alle drei laufen über lokales Ollama ohne Shellzugriff.
+
+Mit `F5` siehst du Plan, Diff und Kritik. Teste den Entwurf mit `/try ID Befehl`
+und übernimm ihn bei Bedarf mit `/apply ID`. Das funktioniert für eine vorhandene
+Textdatei mit denselben Grenzen wie `/draft`. Die Prüfung ersetzt keinen Testlauf.
+Die früheren Analysebefehle wie `/team` und `/brief` behalten ihren eigenen Lesemodus.
+
+### Automatische Modellwahl
+
+`/auto on` aktiviert für diese Sitzung die automatische Auswahl bei normalen
+Aufträgen und `/plan`. DGKN prüft die lokal angebotenen Fähigkeiten und das
+Kontextlimit. Für Code bevorzugt es Tool-Modelle mit Code-Spezialisierung im Namen,
+für Planung Modelle mit Thinking und für Kamera oder Bildschirm Modelle mit
+Vision und Tool Calling. Schlüsselwörter und Modellnamen sind Anhaltspunkte.
+`/auto off` beendet die Automatik. Die Auswahl der drei Agentenrollen bleibt manuell.
+Ein Wechsel des Hauptmodells wirkt wie `/model` und aktualisiert das zuletzt genutzte Modell.
+
+`/image "bilder/ansicht.png" Wo überlappt der Text?` sendet ein PNG oder JPEG
+aus dem Projekt bis 8 MiB an ein lokales Vision-Modell. Dieser Einzelaufruf
+benötigt kein Tool Calling. Das Bild landet nicht im Gesprächsverlauf.
+Ohne Automatik muss das gewählte Modell Vision unterstützen.
+
+## Lokales Projektwissen
+
+| Eingabe | Wirkung |
+|---|---|
+| `/index` | Privaten Volltextindex erneuern und gelöschte Dateien entfernen |
+| `/find parse_invoice` | Bis zu drei passende Codeabschnitte mit Pfad und Zeile anzeigen |
+| `/index on` | Index erneuern und passende Auszüge bei normalen lokalen Aufträgen ergänzen |
+| `/index off` | Automatische Auszüge und automatische Fehlernotizen deaktivieren |
+| `/learn ImportError beim Start \| Virtuelle Umgebung prüfen` | Eigene Lösung festhalten |
+| `/recall ImportError` | Passende frühere Lösungen anzeigen |
+| `/index clear` | Index und Fehlernotizen dieses Projekts nach Freigabe löschen |
+
+Die SQLite-FTS5-Suche verarbeitet maximal 4.000 Quelldateien, Manifeste und
+Dokumente mit zusammen 32 MiB. Sie überspringt versteckte und geschützte Pfade,
+Links und Dateien über 256 KiB. Bei der Suche werden geänderte Dateien bis zum
+nächsten Indexlauf ausgeblendet. Für neue Treffer erneut `/index` ausführen.
+Bei aktiver Automatik merkt DGKN sich erkannte Fehler- und Testnamen mit
+geänderten Pfaden, wenn derselbe Testbefehl nach einer Änderung erfolgreich ist.
+Das ist ein Hinweis auf frühere Arbeit. Beschreibe die konkrete Lösung mit `/learn`.
+
+Der Index enthält Quelltext im Klartext unter `~/.dgkn/knowledge/`, getrennt nach
+Projektpfad. Auch reguläre Quelltexte können Geheimnisse enthalten. Automatisch
+verwendete Auszüge werden Teil der privaten Sitzung. `/clear` löscht den Chat,
+`/index clear` den separaten Wissensspeicher. Die automatischen Modi starten
+beim Sitzungs- oder Ordnerwechsel wieder ausgeschaltet.
+
+## Konnektoren und MCP
+
+`/connect` listet Anbieter, die aktive Verbindung und konfigurierte MCP-Server.
+Pro Sitzung ist ein Ziel gleichzeitig ausgewählt. `/connect off` trennt es.
+Beim Ordner- oder Sitzungswechsel wird die Auswahl verworfen.
+Für GitHub, GitLab und MCP prüft DGKN beim Verbinden den tatsächlichen Zugriff.
+Andere Dienste werden beim ersten Aufruf angesprochen.
+
+```text
+/connect github
+/call issues
+/call issue {"number":42}
+/connect sqlite data/demo.db
+/call tables
+/call columns {"table":"tasks"}
+/call sample {"table":"tasks","limit":3}
+/connect off
+```
+
+Bei einer aktiven Verbindung kann ein lokales Modell mit nativem Tool Calling
+das Werkzeug `connector_call` nutzen. Beispiel nach der Verbindung mit GitHub
+ist „Lies Issue 42 und fasse die Akzeptanzkriterien zusammen“. Mit `/call`
+funktionieren die Werkzeuge auch ohne Modell. Vor jedem Aufruf zeigt DGKN
+das Ziel und die Argumente. **J** gibt genau diesen Aufruf frei. Enter lehnt
+auch bei YOLO ab. Bei Modellaufrufen gelangen Argumente und Ergebnisse in
+den privaten Sitzungsverlauf. Direkte `/call`-Eingaben überspringen den
+DGKN-Eingabeverlauf. Verwende keine Passwörter als Argumente.
+
+### Eigene MCP-Server
+
+DGKN nutzt das offizielle Python-SDK für lokale **stdio**-Server. Erstelle
+`~/.dgkn/mcp.json` im Benutzerprofil. Die Konfiguration im Projekt wird ignoriert.
+Ein Beispiel für einen bereits installierten Zeitserver unter Windows steht hier.
+
+```json
+{
+  "mcpServers": {
+    "zeit": {
+      "command": "C:\\Tools\\mcp-server-time.exe",
+      "args": [],
+      "tools": ["get_current_time"],
+      "envNames": []
+    }
+  }
+}
+```
+
+Passe den absoluten Programmpfad an. Unter Linux kann er beispielsweise
+`/home/me/.local/bin/mcp-server-time` lauten. Starte `/connect mcp zeit` und dann
+`/call get_current_time {"timezone":"Europe/Berlin"}`. Gib 1 bis 12 Werkzeugnamen
+frei. Über `envNames` kannst du zusätzlich zu den SDK-Standardvariablen gezielt
+benötigte Umgebungsvariablen durchreichen. Schreibe keine Tokens in `args`.
+Der Server startet beim Verbinden und für jeden Aufruf neu. Er läuft mit deinen
+Benutzerrechten und kann selbst Daten versenden. Verwende nur geprüfte Programme.
+DGKN unterstützt hier Werkzeugaufrufe und Textausgaben, keine dauerhaften
+Sitzungen oder HTTP-MCP-Endpunkte. SQLite verwendet den mitgelieferten
+MCP-Server. Er öffnet eine vorhandene Projektdatei lesend und bietet
+Tabellen, Spalten und Stichproben bis 20 Zeilen an.
+
+### Docker, SSH, Datenbanken, Browser und Projektgeräte
+
+Für PostgreSQL, MySQL und den Browser installiere die Dienst-Erweiterungen.
+Die übrigen Konnektoren verwenden die angegebenen lokalen Programme oder HTTPS.
+
+```powershell
+python -m pip install -e ".[services]"
+python -m playwright install chromium
+```
+
+| Verbindung | Beispiele nach der Auswahl |
+|---|---|
+| `/connect docker` | `/call containers`, `/call logs {"container":"api"}`, `/call restart {"container":"api"}`, `/call compose_status` |
+| `/connect ssh mein-pi` | `/call status`, `/call disk`, `/call services`, `/call service {"unit":"myapp.service"}`, `/call restart {"unit":"myapp.service"}` |
+| `/connect postgres` · `/connect mysql` | `/call tables`, `/call columns {"table":"orders"}`, `/call sample {"table":"orders","limit":5}` |
+| `/connect browser http://localhost:3000` | `/call inspect {"width":390}`, `/call click {"selector":"#menu"}`, `/call fill {"selector":"#search","text":"Beispiel"}` |
+| `/connect hardware` | `/call boards`, `/call bind {"device":"serial-…"}`, `/call monitor {"baud":115200}`, `/call build`, `/call upload` |
+
+- Docker braucht die Docker-CLI und Zugriff auf den verwendeten Docker-Kontext.
+  `start`, `stop`, `restart`, `compose_up` und `compose_stop` ändern laufende Dienste.
+  Compose verwendet das aktuelle Projekt und kann Projektcode starten.
+- SSH verwendet OpenSSH, bekannte Hostschlüssel und vorhandene Schlüsselauthentifizierung.
+  Nutze einen Alias aus `~/.ssh/config`. Dienstaktionen setzen systemd und
+  passende Benutzerrechte voraus. Es gibt keinen interaktiven Passwortdialog.
+- PostgreSQL verwendet `DGKN_POSTGRES_DSN`, MySQL `DGKN_MYSQL_JSON` mit
+  `host`, `user`, `password`, `database` und optional `port` und `ssl`.
+  Verwende Lesekonten. Die Abfragen nutzen schreibgeschützte Transaktionen,
+  zeigen bis zu 100 Tabellen und unterstützen kein frei eingegebenes SQL.
+- Der Browser prüft eigene lokale HTTP- oder HTTPS-Seiten. Jede Aktion öffnet
+  die Startadresse in einer frischen Chromium-Sitzung und liefert DOM-Text,
+  JavaScript-Fehler und Hinweise auf horizontalen Überlauf. Es findet kein
+  pixelgenauer Bildvergleich statt. Klicks können echte Änderungen auslösen.
+  `DGKN_CHROMIUM` kann einen absoluten Pfad zu einem vorhandenen Chromium angeben.
+- Für ESP32 und Arduino kopiere die vollständige Geräte-ID aus `boards`.
+  Die Zuordnung wird privat pro Projekt gespeichert. Der Monitor liest höchstens
+  drei Sekunden. Das Öffnen des Ports kann Boards zurücksetzen. Build und Upload
+  brauchen die PlatformIO-CLI `pio` und eine passende `platformio.ini`.
+  Der Upload überschreibt die Firmware des ausgewählten Geräts.
+
+### Slack, Discord und Jira
+
+Hinterlege Zugangsdaten außerhalb der CLI in der Umgebung des Prozesses.
+Verwende ein Konto oder einen Bot mit den benötigten Leserechten.
+
+| Verbindung | Zugang und Beispiele |
+|---|---|
+| `/connect slack` | `DGKN_SLACK_TOKEN` · `/call channels` · `/call messages {"channel":"C123"}` |
+| `/connect discord` | `DGKN_DISCORD_TOKEN` als Bot-Token · `/call channels {"guild":"123"}` · `/call messages {"channel":"456"}` |
+| `/connect jira team.atlassian.net` | `DGKN_JIRA_EMAIL` und `DGKN_JIRA_TOKEN` · `/call issues {"project":"APP"}` · `/call issue {"key":"APP-42"}` |
+
+Die Abrufe lesen jeweils einen Ausschnitt. Die Chat-Konnektoren versenden
+keine Nachrichten. Die Anbieter erhalten die jeweilige API-Anfrage.
+
 ## GitHub und GitLab verbinden
 
 Die interaktive CLI kann über [GitHub CLI](https://cli.github.com/) oder
@@ -229,8 +408,8 @@ die benötigte CLI und melde dich einmal in einem separaten Terminal an.
 Wenn du bereits angemeldet bist, überspringe diesen Schritt.
 
 ```powershell
-gh auth login --hostname github.com
-glab auth login --hostname gitlab.com
+dgkn --login github
+dgkn --login gitlab
 ```
 
 Starte `dgkn` im vertrauten Git-Projekt. `/connect` zeigt das erkannte Projekt
@@ -273,12 +452,32 @@ Hauptagenten weitergeben. Prüfe die Vorschau, da dieser Werkzeuge nutzen kann.
 **Projektgrenze und Datenschutz.** Die Konnektoren unterstützen github.com und
 gitlab.com. Sie verwenden ausschließlich die im Projekt hinterlegte, eindeutige
 `origin`-URL mit HTTPS oder Git-SSH. Andere Hosts, eingebettete Zugangsdaten und
-freie API-Pfade werden abgelehnt. Die Konnektoren nutzen feste GET-Abfragen.
+freie API-Pfade werden abgelehnt. Die oben beschriebenen Leseaktionen nutzen feste GET-Abfragen.
 Sie senden keine Chatnachrichten oder Arbeitsdateien an den Anbieter und führen
 keine Pushes oder Kommentare aus. Der Anbieter erhält die angeforderte Ressource
 und die Anmeldung der jeweiligen CLI. Abgerufene Texte können vertrauliche oder
 irreführende Inhalte enthalten. Sie bleiben zunächst im Jobprotokoll der Sitzung.
 Eine bestätigte Übergabe per `/handoff` wird Teil des gespeicherten Gesprächs.
+
+### Branch, Commit, Push und Pull Request
+
+Diese vier manuellen Befehle erfordern **jeweils eine eigene Freigabe mit J**.
+Der Agent erhält darüber keinen GitHub-Schreibzugriff. Starte DGKN im Git-Stamm.
+
+```text
+/github branch feature/csv
+/github commit CSV-Import mit leeren Zeilen absichern
+/github push
+/github pr-create main CSV-Import mit leeren Zeilen absichern
+```
+
+Wechsle zuerst auf den neuen Branch, bearbeite Dateien und merke die gewünschten
+Änderungen vor dem Commit mit `git add` vor. DGKN prüft den vorgemerkten Diff.
+`push` veröffentlicht den angezeigten Commit auf dem gleichnamigen Branch ohne
+Force. Der PR benötigt einen bereits gepushten Branch. DGKN verwendet den
+Titel auch als Beschreibung. Bei abweichendem Push-Ziel oder geändertem Stand
+seit der Vorschau bricht die Aktion ab. Git-Hooks können lokal Code ausführen.
+Für Git-Push ist eine funktionierende Git-Anmeldung erforderlich.
 
 ## Agententeam, Jobs und Checkpoints
 
@@ -826,7 +1025,7 @@ zuerst in deinen installierten, auch deaktivierten Skills, dann in der offiziell
 - Sterne sind kein Sicherheitsbeweis: Prüfe im Dialog, was installiert wird.
 
 Tipp bei kleinen Modellen und knappem Kontext: nur die Skills anlassen, die du wirklich brauchst (`/skills off …`).
-Nicht unterstützt: MCP-Server und Hooks aus Plugins.
+MCP-Server werden separat über die private mcp.json eingerichtet. Plugin-Hooks werden nicht geladen.
 
 ## Sicherheit
 
@@ -980,6 +1179,9 @@ Code in `dgkn_code/`:
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
+| `links.py` · `services.py` · `sqlite_server.py` | Freigaben, Konnektoren und MCP |
+| `knowledge.py` · `routing.py` | Projektindex, Fehlernotizen und Modellwahl |
+| `publish.py` | Bestätigte GitHub-Schreibaktionen |
 | `connectors.py` | Lesender GitHub- und GitLab-Zugriff über die Anbieter-CLIs |
 | `drafts.py` | Entwürfe, Prüfung und temporäre Projektkopien |
 | `jobs.py` · `job_view.py` | Hintergrundprozesse und Live-Logs |
