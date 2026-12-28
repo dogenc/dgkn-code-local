@@ -46,6 +46,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Was kann mein Modell?](#was-kann-mein-modell)
 - [Installation](#installation)
 - [Start](#start)
+- [Agententeam, Jobs und Checkpoints](#agententeam-jobs-und-checkpoints)
 - [Terminal und Pipelines](#terminal-und-pipelines)
 - [Bedienung](#bedienung)
 - [Kopfzeile und Intro](#kopfzeile-und-intro)
@@ -66,6 +67,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Lokales Agententeam](#agententeam-jobs-und-checkpoints)** mit drei Rollen, Live-Logs über F5 und bestätigter Übergabe.
+- **[Dateiänderungen rückgängig machen](#änderungen-rückgängig-machen)** mit Vorschau, Konfliktprüfung und Redo.
 - **[Terminal und Pipelines](#terminal-und-pipelines)** für Fehlerdiagnosen, Projektübersichten, Git-Reviews und JSON-Ausgabe.
 - **[Geräte erkennen und steuern](#geräte-erkennen-und-steuern)** mit Änderungsvergleich und Freigabe pro Aktion.
 - **100 % lokal:** läuft mit Ollama-Modellen auf deinem Rechner, auch ohne Internet.
@@ -213,6 +216,98 @@ dgkn --no-intro      # Matrix-Intro beim Start überspringen
 
 Am besten in **Windows Terminal** (Truecolor, Unicode).
 
+## Agententeam, Jobs und Checkpoints
+
+### Drei Perspektiven auf eine Aufgabe
+
+In der interaktiven Oberfläche kannst du ein Team im Hintergrund starten und während der
+Analyse weiterarbeiten. Das folgende Beispiel setzt vorgemerkte Git-Änderungen voraus.
+
+```text
+/team-review Prüft den neuen CSV-Import auf Datenverlust und fehlende Tests.
+/jobs
+/logs 1
+/handoff 1 Prüfe die Befunde am aktuellen Code und ergänze die fehlenden Tests.
+```
+
+Ersetze `1` durch die angezeigte Job-ID. Mit `F5` öffnest du den neuesten Job.
+`/team-review` übergibt den vorgemerkten Git-Diff. Für die Planung neuer Funktionen
+verwendet `/team <Ziel>` stattdessen die [Projektübersicht](#projekt-verstehen-und-änderungen-planen)
+mit Pfaden und Symbolen. Sie enthält keine vollständigen Dateiinhalte.
+
+**Architektur**, **Fehlersuche** und **Tests** erhalten jeweils dieselbe Eingabe mit
+eigenem Auftrag. DGKN sendet drei unabhängige Anfragen an das ausgewählte lokale
+Ollama-Modell. Ob sie gleichzeitig berechnet werden, hängt von Ollama und dem verfügbaren
+Speicher ab. Eine weitere Anfrage fasst die Berichte zusammen und benennt Widersprüche.
+Bei zu wenig Kontext kann diese Zusammenfassung auf gekürzten Berichten beruhen.
+Die Einzelberichte bleiben in der Ausgabe. Fällt eine Rolle aus, kennzeichnet DGKN
+das Teilergebnis. Scheitern alle drei, meldet der Job einen Fehler.
+
+Auch direkt aus PowerShell kannst du gezielt Quelltext zur Analyse übergeben.
+
+```powershell
+dgkn --team "Wo kann der Import fehlschlagen?" -f src/import.py -f tests/test_import.py
+dgkn --team "Prüft die Änderungen vor dem Commit" --staged --json
+```
+
+`-f` ersetzt beim Team die Projektübersicht durch die angegebenen Dateien.
+`--staged` verwendet den Git-Index-Diff und lässt sich mit `-f` kombinieren.
+Die JSON-Ausgabe enthält die Einzelberichte unter `agents`, die gemeinsame Antwort
+unter `answer` und das Feld `partial`. Prüfe dieses Feld in Skripten auch bei Exitcode 0.
+Die Teammitglieder arbeiten im Lesemodus ohne Werkzeugzugriff.
+
+### Live-Logs und Übergabe an den Hauptagenten
+
+```text
+/bg python -m pytest -q
+/jobs
+/logs 2
+/diagnose 2
+/handoff 2 Behebe den ersten reproduzierbaren Fehler und starte den betroffenen Test erneut.
+```
+
+| Eingabe | Wirkung |
+|---|---|
+| `/bg <Befehl>` | Eigenen Shell-Befehl sofort im Hintergrund starten |
+| `/jobs` | IDs, Laufzeiten, Status und Exitcodes anzeigen |
+| `F5` oder `/logs ID` | Neueste oder ausgewählte Ausgabe öffnen |
+| `←` / `→` im Logfenster | Zwischen Jobs wechseln |
+| `F` im Logfenster | Automatisches Scrollen ein- oder ausschalten |
+| `Esc` im Logfenster | Fenster schließen und Job weiterlaufen lassen |
+| `Strg+X` im Logfenster oder `/stop ID` | Job abbrechen |
+| `/diagnose ID` | Aktuellen Logauszug einmalig im Lesemodus auswerten |
+| `/handoff ID Auftrag` | Ausgabe eines beendeten Jobs nach Vorschau mit einem eigenen Auftrag an den Hauptagenten senden |
+
+Wie `!befehl` führt `/bg` deine Eingabe direkt mit deinen Benutzerrechten aus.
+Verwende nur geprüfte Befehle. Es gibt keine interaktive Standardeingabe und kein
+automatisches Zeitlimit für Hintergrundprozesse. Programme können Ausgaben puffern.
+Maximal vier Jobs laufen gleichzeitig. Die letzten 20 Jobs und bis zu 65.536 Zeichen
+je Ausgabe bleiben im Arbeitsspeicher. Beim Ordnerwechsel und regulären Beenden
+stoppt DGKN laufende Jobs. Unabhängig gestartete Dienste können weiterlaufen.
+Der Eingabeverlauf und das Audit-Log können Befehle enthalten.
+
+Das Jobprotokoll landet nicht automatisch im Modellkontext. `/handoff` zeigt dir
+vorher den gegebenenfalls gekürzten Auszug und das Zielmodell. Prüfe den Text auf
+Geheimnisse. Die bestätigte Übergabe wird Teil der Unterhaltung. Der Hauptagent
+kann Werkzeuge nach den üblichen Freigaben nutzen, einschließlich deiner YOLO-Einstellung.
+Drücke im Übergabedialog `J` zum Bestätigen. `Enter` bricht ab.
+
+### Änderungen rückgängig machen
+
+`/checkpoints` listet gespeicherte Dateiänderungen auf, die neueste zuerst.
+`/undo` zeigt die Rücknahme der letzten Änderung als Diff. `/redo` wiederholt sie.
+Beide Befehle fragen auch bei YOLO nach. Bestätige mit `J`. Hat sich die Datei
+inzwischen geändert, bricht DGKN ab. Beim Rückgängigmachen einer neu erstellten
+Datei wandert diese in den Papierkorb. Eine neue Änderung verwirft den Redo-Verlauf.
+
+Ein Checkpoint gilt für **einen** erfolgreichen Schreib- oder Bearbeitungsvorgang mit
+`write_file` oder `edit_file` im Projekt. Shell-Befehle, Papierkorb-Aktionen, Geräte,
+Installationen und Git-Operationen sind davon ausgenommen. Die Historie sichert
+Dateiinhalte, keine Verzeichnisse oder vollständigen Dateimetadaten. Sie überspringt
+geschützte Pfade und Inhalte über 2 MB. Maximal 40 Änderungen mit zusammen 20 MB
+bleiben im Arbeitsspeicher. `/clear`, Sitzungswechsel, Ordnerwechsel oder Beenden
+verwerfen die Historie. Prüfe nach dem Wiederherstellen die betroffenen Tests erneut.
+
 ## Terminal und Pipelines
 
 Mit den folgenden Befehlen bekommst du direkt eine Antwort im Terminal. DGKN öffnet dafür
@@ -315,6 +410,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 | `/device` · `/watch` | Gerätenamen und Regeln verwalten |
 | `/model` | Modell-Auswahlliste (`/model name` direkt) |
 | `/set temperature 0.7` · `/set num_ctx 32k` | Parameter ändern (dauerhaft gespeichert) |
+| `F5` | Neuesten Hintergrundjob mit Live-Log öffnen |
 | `F1` oder Klick oben rechts | Durchsuchbares Befehlsmenü mit Beschreibungen |
 | `/effort high` | Gründlichkeit: `low` · `medium` · `high` · `max` (ohne Angabe = Auswahlliste) |
 | `/skills add <link>` | Skills installieren, z.B. `https://github.com/obra/superpowers` |
@@ -637,6 +733,8 @@ Code in `dgkn_code/`:
 | `maintenance.py` | WinGet und Papierkorb |
 | `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
+| `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
+| `jobs.py` · `job_view.py` | Hintergrundprozesse und Live-Logs |
 | `terminal.py` | Einmalbefehle, Logdiagnose und JSON-Ausgabe |
 | `project.py` | Projektübersicht, Dateiauswahl und Git-Diffs |
 | `agent.py` | Agenten-Schleife, Tool-Calls, Effort, Schleifen-Schutz |

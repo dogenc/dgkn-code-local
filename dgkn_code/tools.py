@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 
-from . import devices
+from . import devices, history
 from .report import TaskReport
 
 IS_WINDOWS = sys.platform == "win32"
@@ -34,6 +34,7 @@ class Workspace:
     def __init__(self, cwd: Path, trusted: bool = False):
         self.cwd = cwd.resolve()
         self.trusted = trusted
+        self.history = history.History()
         self.device_snapshot: dict = {}
         self.device_events: list[tuple[str, str, str]] = []
 
@@ -432,27 +433,27 @@ def _write_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskRep
         except (ValueError, OSError):
             before = None
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8", newline="")
+    note = ws.history.write(ws.cwd, path, content.encode("utf-8"))
     if report is not None and (not existed or before != content):
         label = _rel(ws, path)
         diff = ("Vorheriger Inhalt nicht als Text lesbar." if before is None else make_diff(before, content, label))
         report.changes.append({"path": label, "diff": diff or "(leere Datei erstellt)"})
     n = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
-    return f"{'Überschrieben' if existed else 'Erstellt'}: {_rel(ws, path)} ({n} Zeilen)" + _syntax_note(path, content, cfg)
+    return f"{'Überschrieben' if existed else 'Erstellt'}: {_rel(ws, path)} ({n} Zeilen)" + _syntax_note(path, content, cfg) + note
 
 
 def _edit_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskReport | None = None) -> str:
     path = ws.resolve(a["path"])
     text = _read_text(path)
     new = _edit_apply(text, a["old_text"], a["new_text"], bool(a.get("replace_all")))
-    path.write_bytes(new.encode("utf-8"))
+    note = ws.history.write(ws.cwd, path, new.encode("utf-8"))
     diff = make_diff(text, new, _rel(ws, path), context=1)
     if diff and report is not None:
         report.changes.append({"path": _rel(ws, path), "diff": diff})
     added = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
     removed = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
     return (f"Bearbeitet: {_rel(ws, path)} (+{added} −{removed})" + _syntax_note(path, new, cfg)
-            + _changed_snippet(new, text))
+            + _changed_snippet(new, text) + note)
 
 
 def _list_dir(ws: Workspace, a: dict) -> str:
@@ -542,19 +543,28 @@ def _grep(ws: Workspace, a: dict) -> str:
     return "\n".join(out) or "Keine Treffer."
 
 
-async def _run_shell(ws: Workspace, command: str, timeout: int) -> str:
-    if not command.strip():
-        return "ERROR: leerer Befehl"
+async def start_shell(root: Path, command: str, *, background=False):
     if IS_WINDOWS:
         argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; " + command]
     else:
         argv = ["bash", "-lc", command]
-    proc = await asyncio.create_subprocess_exec(
-        *argv, cwd=str(ws.cwd), stdin=asyncio.subprocess.DEVNULL,
+    env = {k: v for k, v in os.environ.items() if k != "DGKN_HA_TOKEN"}
+    env.update(PYTHONIOENCODING="utf-8", NO_COLOR="1")
+    if background:
+        env["PYTHONUNBUFFERED"] = "1"
+    return await asyncio.create_subprocess_exec(
+        *argv, cwd=str(root), start_new_session=background and not IS_WINDOWS,
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-        env={**{k: v for k, v in os.environ.items() if k != "DGKN_HA_TOKEN"}, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"},
+        env=env,
     )
+
+
+async def _run_shell(ws: Workspace, command: str, timeout: int) -> str:
+    if not command.strip():
+        return "ERROR: leerer Befehl"
+    proc = await start_shell(ws.cwd, command)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except asyncio.TimeoutError:
