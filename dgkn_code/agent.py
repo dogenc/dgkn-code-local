@@ -226,6 +226,7 @@ class Agent:
     def connector_ready(self):
         return (self.ws.trusted and self.ws.link is not None and self.ws.link.root == self.ws.cwd
                 and self.native_tools and not self.cfg.get("_remote")
+                and self.cfg.get("model") not in self.ws.failed_probes
                 and not self.cfg.get("model", "").lower().endswith((":cloud", "-cloud"))
                 and urlsplit(self.cfg.get("host", "")).hostname in ("localhost", "127.0.0.1", "::1"))
 

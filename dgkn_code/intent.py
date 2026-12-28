@@ -18,6 +18,7 @@ class Match:
     command: str        # fertiger Slash-Befehl, z.B. "/skills off superpowers"
     explanation: str    # kurze Erklärung für den Nutzer
     confirm: bool = False  # True = lieber vorher nachfragen (z.B. Verlauf löschen)
+    service: str = ""
 
 
 def _eff(word: str) -> str:
@@ -109,6 +110,9 @@ def match(text: str) -> Match | None:
         return None
     if len(t) > 160:            # lange Sätze sind fast immer echte Aufgaben
         return None
+    direct = connection(t)
+    if direct:
+        return direct
     for rx, fn in RULES:
         m = rx.match(t)
         if m:
@@ -119,4 +123,67 @@ def match(text: str) -> Match | None:
             if res and res.command.strip() not in ("/skills off", "/skills on", "/skills find",
                                                     "/skills add", "/model", "/effort"):
                 return res
+    return None
+
+
+def has_secret(text):
+    """Catch common credential pastes before history, UI echo or inference."""
+    return bool(re.search(
+        r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|glpat-|xox[baprs]-)[\w-]{8,}"
+        r"|[a-z][\w+.-]*://[^/\s:@]+:[^/\s@]+@|\bBearer\s+[\w.-]{10,}"
+        r"|\b(?:password|passwort|passphrase|token|api[_ -]?key|gh_token|github_token)"
+        r"[\"']?\s*(?:[:=]|ist\b)\s*\S+", text, re.I))
+
+
+def connection(text):
+    t = re.sub(r"\s+", " ", text.strip().rstrip(".!?"))
+    t = re.sub(r"^(?:bitte |kannst du (?:bitte )?)", "", t, flags=re.I)
+    t = re.sub(r" bitte$", "", t, flags=re.I)
+    t = re.sub(r"^(?:ich )?(?:will|möchte|moechte|würde gerne) (?:gerne? )?", "", t, flags=re.I)
+    if re.fullmatch(r"welche[rs]? (?:lokalen? )?(?:ki[- ])?modell(?:e)? (?:kann|können|unterstützt|unterstützen) "
+                    r"(?:sich mit )?(?:das|github|gitlab|ssh|konnektoren|tool calling)(?: überhaupt)?(?: verbinden| nutzen| bedienen)?", t, re.I):
+        return Match("/connect models", "lokale Modellfähigkeiten prüfen")
+    if re.fullmatch(r"(?:teste (?:mein )?modell|teste tool calling|tool calling testen)", t, re.I):
+        return Match("/connect test", "lokaler Werkzeugtest")
+    if re.fullmatch(r"(?:zeige? (?:mir )?(?:meine )?verbindungen|verbindungsstatus)", t, re.I):
+        return Match("/connect", "Verbindungen anzeigen")
+    if re.fullmatch(r"(?:verbindung trennen|trenne (?:die )?verbindung)", t, re.I):
+        return Match("/connect off", "Verbindung trennen")
+    if re.fullmatch(r"(?:zeige? (?:mir )?(?:meine )?profile|profile anzeigen)", t, re.I):
+        return Match("/vault list", "gesicherte Verbindungen")
+    m = re.fullmatch(r"(speichere?|sichere?|öffne|lade|lösche) (?:die )?(?:verbindung|profil) (?:als )?([\w-]+)", t, re.I)
+    if m:
+        op = m[1].lower()
+        action = "save" if op.startswith("s") else "delete" if op == "lösche" else "open"
+        return Match(f"/vault {action} {m[2].lower()}", "lokaler Profiltresor")
+    m = re.fullmatch(r"(?:mich )?(?:bei )?(github|gitlab) (?:anmelden|login)|melde mich bei (github|gitlab) an", t, re.I)
+    if m:
+        return Match("/login " + (m[1] or m[2]).lower(), "offizielle Anbieter-CLI")
+    m = re.fullmatch(r"(?:zeige? (?:mir )?)?(?:die )?github (issues|prs|pull requests|runs|issue \d+|pr \d+)", t, re.I)
+    if m:
+        return Match("/github " + m[1].lower().replace("pull requests", "prs"), "GitHub für origin lesen", True)
+    m = re.fullmatch(r"(?:zeige? (?:mir )?(?:den )?)?ssh[ -](status|speicher|dienste)", t, re.I)
+    if m:
+        action = {"status": "status", "speicher": "disk", "dienste": "services"}[m[1].lower()]
+        return Match("/call " + action, "aktives SSH-Ziel abfragen", service="ssh")
+    m = re.fullmatch(r"(?:erstelle? (?:einen )?)?github[ -]branch ([a-z0-9][a-z0-9._/-]*)", t, re.I)
+    if m:
+        return Match("/github branch " + m[1], "lokalen Branch nach Freigabe erstellen")
+    if re.fullmatch(r"(?:auf github pushen|pushe? (?:den branch )?auf github)", t, re.I):
+        return Match("/github push", "GitHub-Push prüfen und freigeben", True)
+    m = re.fullmatch(r"github commit (.+)|github (?:pr|pull request) nach ([\w./-]+) (.+)", t, re.I)
+    if m:
+        action = "commit " + m[1] if m[1] else f"pr-create {m[2]} {m[3]}"
+        return Match("/github " + action, "GitHub-Aktion prüfen und freigeben", True)
+    prefix = r"(?:mich )?(?:(?:mit|per|über) )?"
+    service = r"(github|gitlab|docker|postgres|mysql|discord|slack|hardware|ssh|mcp|sqlite|jira|browser)"
+    target = r"(?: (?:mit )?([a-z0-9][a-z0-9._-]{0,100}|https?://[^\s]+|[\w./-]+\.db))?"
+    for pattern in (r"verbinde " + prefix + service + target, prefix + service + target + " verbinden"):
+        m = re.fullmatch(pattern, t, re.I)
+        if m:
+            kind, value = m[1].lower(), m[2] or ""
+            if value and (kind not in ("ssh", "mcp", "sqlite", "jira", "browser")
+                          or value.lower() in ("nicht", "nie", "nichts")):
+                return None
+            return Match(("/connect " + kind + " " + value).strip(), "Verbindung prüfen")
     return None

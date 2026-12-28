@@ -104,7 +104,7 @@ SENSITIVE_PATTERNS = [
     "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".netrc", "_netrc", ".npmrc", ".pypirc",
     ".git-credentials", "credentials", "credentials.json", "*credentials*.json", "secrets.*",
     "*secret*.json", "service-account*.json", "wallet.dat", "login data", "cookies", "*.ovpn",
-    "token.json", "auth.json", ".htpasswd",
+    "*.dgknvault", "token.json", "auth.json", ".htpasswd",
 ]
 NOT_SENSITIVE = [".env.example", ".env.sample", ".env.template", ".env.dist", "*.pub"]
 

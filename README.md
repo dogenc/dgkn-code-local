@@ -316,6 +316,76 @@ auch bei YOLO ab. Bei Modellaufrufen gelangen Argumente und Ergebnisse in
 den privaten Sitzungsverlauf. Direkte `/call`-Eingaben überspringen den
 DGKN-Eingabeverlauf. Verwende keine Passwörter als Argumente.
 
+### Verbindungen direkt im Chat
+
+In einem vertrauten Projekt erkennt DGKN diese Sätze lokal, auch wenn gerade
+kein Modell geladen ist. Mit `/nl aus` schaltest du die Satzerkennung aus.
+Die Slash-Befehle funktionieren weiterhin.
+
+| Deine Eingabe | Was passiert |
+|---|---|
+| „Welche Modelle können GitHub verbinden?“ | `/connect models` zeigt die installierten Modelle, Ausschlussgründe und eine Auswahl geeigneter Modelle. Esc behält das aktuelle Modell. |
+| „Teste mein Modell“ | `/connect test` prüft einen nativen Testaufruf ohne Projekt, Kontodaten oder Ausführung eines Werkzeugs. |
+| „Ich möchte mich bei GitHub anmelden“ | `/login github` öffnet nach Freigabe den offiziellen Anmeldedialog von `gh`. Für GitLab gibt es `/login gitlab`. |
+| „Ich will GitHub verbinden“ | `/connect github` zeigt das Projekt aus `origin` und prüft nach Freigabe den Lesezugriff. |
+| „Zeig mir GitHub Issue 42“ | Prüfe `/github issue 42` und drücke Enter. F5 öffnet die Ergebnisse. |
+| „Erstelle einen GitHub-Branch feature/login“ | Zeigt vor dem lokalen Branchwechsel die Git-Aktion zur Freigabe. |
+| „GitHub Commit Login testen“, „Pushe auf GitHub“, „GitHub PR nach main Login testen“ | Übernimm jeweils den vorgeschlagenen Befehl mit Enter und prüfe die separate Freigabe. |
+| „SSH verbinden“ oder „Verbinde mich per SSH mit mein-pi“ | Fragt bei Bedarf nach einem Host oder Alias und wählt ihn nach Freigabe aus. |
+| „Zeig mir den SSH-Status“, „SSH Speicher“, „SSH Dienste“ | Fragt nach Freigabe das aktive SSH-Ziel ab. |
+| „Verbindung trennen“ | `/connect off` entfernt die Auswahl. Die Anmeldung beim Anbieter bleibt bestehen. |
+
+**Welches Modell passt?** GitHub und SSH verwenden dieselbe Werkzeugschnittstelle.
+Die Anmeldung übernimmt die CLI. Für Modellaufrufe braucht DGKN ein lokales
+Ollama auf Loopback und ein lokales Modell, das `tools` meldet. Bei ungeeigneter
+Modellwahl bietet DGKN nach dem Verbinden passende Alternativen an. Bei aktiver
+Verbindung berücksichtigt auch `/auto` nur passende Modelle. Bis zur Auswahl
+bleiben `/call` und die direkten Befehle verfügbar. Für normalen Chat mit einem
+ungeeigneten Modell zuerst `/connect off` eingeben.
+
+Der optionale Test fordert vom aktiven Modell genau einen strukturierten Aufruf
+mit festem Argument an. Eine Textantwort reicht nicht. Bei ungültiger Antwort
+sperrt DGKN das Modell für Konnektoren bis zu einem erfolgreichen Wiederholungstest
+oder Neustart. Der Test belegt weder Kontorechte noch die Zuverlässigkeit bei anderen Aufgaben.
+
+### Verschlüsselte Verbindungsprofile
+
+Nach der Auswahl eines Ziels kannst du es projektbezogen sichern.
+
+| Chat | Befehl |
+|---|---|
+| „Speichere Verbindung als arbeit“ | `/vault save arbeit` |
+| „Zeige meine Profile“ | `/vault list` |
+| „Öffne Profil arbeit“ | `/vault open arbeit` |
+| „Lösche Profil arbeit“ | `/vault delete arbeit` |
+
+Wähle einen neutralen Profilnamen und eine lange, einzigartige Passphrase
+(mindestens 16 Zeichen). Gib sie ausschließlich im maskierten Dialog ein.
+DGKN fragt beim Speichern zweimal und beim Öffnen erneut. **Ohne Passphrase
+gibt es keine Wiederherstellung.** Bestehende Profile werden nicht überschrieben.
+Beim Öffnen prüft DGKN die Konfiguration und verlangt erneut die Freigabe.
+Ein abweichendes GitHub-Repository oder geänderter MCP-Startbefehl stoppt den Vorgang.
+
+- Unter `~/.dgkn/vault/` liegen einzelne authentifiziert verschlüsselte Profile
+  (AES-256-GCM, zufälliger 96-Bit-Nonce, scrypt mit N=131072, r=8, p=1,
+  zufälligem 128-Bit-Salt und rund 128 MiB Arbeitsspeicher). Projektpfad und
+  Profilname sind kryptografisch gebunden. Verschieben oder Umbenennen
+  erfordert ein neues Profil. Profilnamen sind als Dateinamen sichtbar.
+- Das Profil enthält die Zielauswahl und einen Prüfwert der Konfiguration.
+  Tokens, SSH-Schlüssel und Passphrasen gehören nicht ins Profil. Bei SSH
+  bleibt der Alias an deine aktuelle OpenSSH-Konfiguration gebunden. Prüfe
+  Änderungen dort und verifiziere den Hostschlüssel vor dem ersten Zugriff.
+  DGKN nutzt Public-Key-Anmeldung und deaktiviert die Wiederverwendung
+  vorhandener SSH-Steuerverbindungen, lokale Befehle und Portweiterleitungen.
+- Nutze für Anbieter-CLIs einen funktionierenden Betriebssystem-Schlüsselbund.
+  Manche CLIs können ohne ihn Tokens im Klartext ablegen. Prüfe die gewählte
+  Ablage vor der Anmeldung. Die SSH-Schlüssel verwaltet OpenSSH.
+- Der Tresor schützt die gespeicherten Profile. Terminalausgaben, Chatverlauf,
+  Anbieter-Konfigurationen und der laufende Prozess haben eigene Schutzgrenzen.
+  DGKN blockiert typische Token-, Passwort- und Schlüsselmuster bei der
+  Chat-Eingabe vor dem Verlauf und Modellaufruf. Der Filter erkennt nicht jedes
+  Geheimnis. Gib deshalb keine Zugangsdaten im Chat ein.
+
 ### Eigene MCP-Server
 
 DGKN nutzt das offizielle Python-SDK für lokale **stdio**-Server. Erstelle
@@ -789,6 +859,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |
 | `/connect` · `/github` · `/gitlab` | Projektverbindungen prüfen und Daten abrufen |
 | `/brief ID [Ziel]` | Jobauszug mit dem lokalen Team analysieren |
 | `/ports [on/off]` | Lokale USB- und COM-Erkennung |

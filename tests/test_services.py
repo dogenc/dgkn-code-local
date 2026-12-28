@@ -186,6 +186,7 @@ def test_docker_ssh_and_hardware(tmp_path, monkeypatch):
     assert calls[-1] == ("docker", ["logs","--tail","100","demo"])
     services.ssh(tmp_path, "pi", "restart", {"unit": "demo.service"})
     assert "-oStrictHostKeyChecking=yes" in calls[-1][1]
+    assert {"-oControlPath=none", "-oPermitLocalCommand=no", "-oPreferredAuthentications=publickey"} <= set(calls[-1][1])
     services.hardware(tmp_path, "bind", {"device": "serial-abc"})
     services.hardware(tmp_path, "upload", {})
     assert calls[-1][1][-2:] == ["--upload-port", "COM8"]

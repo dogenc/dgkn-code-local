@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, terminal, tools
+from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, terminal, tools, vault
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -78,7 +78,9 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/redo", "", "Zurückgenommene Dateiänderung wiederholen"),
     ]),
     ("Konnektoren", [
-        ("/connect", "[github|gitlab|sqlite DATEI|mcp NAME|off]", "Verbindung anzeigen, öffnen oder trennen"),
+        ("/login", "github|gitlab", "Anmeldung über die offizielle Anbieter-CLI"),
+        ("/vault", "list|save|open|delete [NAME]", "Verschlüsselte Projektprofile"),
+        ("/connect", "[models|test|github|ssh HOST|…|off]", "Verbindung anzeigen, öffnen oder trennen"),
         ("/github branch", "<Name>", "Lokalen Branch erstellen und wechseln"),
         ("/github commit", "<Text>", "Vorgemerkte Änderungen nach Diff-Prüfung committen"),
         ("/github push", "", "Bestätigten Commit ohne Force zum GitHub-origin pushen"),
@@ -604,6 +606,29 @@ class TrustScreen(FitToWindow, ModalScreen[str]):
 
     def action_choose(self, choice: str) -> None:
         self.dismiss(choice)
+
+
+class ProfileInput(ModalScreen[str | None]):
+    DEFAULT_CSS = """
+    ProfileInput { align: center middle; background: #000000 70%; }
+    ProfileInput Vertical { width: 90%; max-width: 76; height: auto; padding: 1 2; background: $surface; }
+    """
+    BINDINGS = [Binding("escape", "dismiss(None)", show=False)]
+
+    def __init__(self, hint, secret=False):
+        super().__init__()
+        self.hint, self.secret = hint, secret
+
+    def compose(self):
+        with Vertical():
+            yield Static(Text(self.hint + " · Esc bricht ab"))
+            yield Input(password=self.secret, select_on_focus=False)
+
+    def on_input_submitted(self, event):
+        event.stop()
+        value = event.value
+        event.input.value = ""
+        self.dismiss(value)
 
 
 class ModelPicker(FitToWindow, ModalScreen[str | None]):
@@ -1774,7 +1799,11 @@ class DGKNApp(App):
         if self.busy and text.split()[0].lower() not in ("/jobs", "/logs", "/stop"):
             self.notify("Der Agent arbeitet noch – Esc zum Stoppen.", severity="warning")
             return
-        if text.split()[0].lower() not in ("/call", "/learn"):
+        if intent.has_secret(text):
+            self.prompt.value = ""
+            return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
+        m = intent.match(text) if self.cfg.get("nl_commands", True) else None
+        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login"):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -1785,12 +1814,10 @@ class DGKNApp(App):
             await self._add(self._user_widget(text))
             self.run_bang(text[1:].strip())
         else:
+            if m:
+                return await self._run_nl(text, m)
             if self.agent is None:
                 await self.error("Kein Modell geladen. Läuft Ollama? Versuche /model.")
-                return
-            m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-            if m:
-                await self._run_nl(text, m)
                 return
             await self._add(self._user_widget(text))
             self.log_view.anchor()
@@ -1799,6 +1826,8 @@ class DGKNApp(App):
 
     async def _run_nl(self, text: str, m: "intent.Match") -> None:
         """Natürlichsprachigen Befehl ausführen (erkannt aus normalem Chat-Text)."""
+        if m.service and (not self.ws.link or self.ws.link.service != m.service):
+            return await self.error(f"Zuerst /connect {m.service} verwenden.")
         note = Text()
         note.append("🗣 verstanden als Befehl:  ", style=MUTED)
         note.append(m.command, style=f"bold {ACCENT2}")
@@ -1855,11 +1884,16 @@ class DGKNApp(App):
                          json.dumps({"job": handoff.number, "output": output}, ensure_ascii=False))
             if handoff is None and self.auto_model:
                 kind = routing.task_kind(goal)
-                selected = routing.choose(await routing.available(self.client, self.cfg), kind,
+                models = await routing.available(self.client, self.cfg)
+                if self.ws.link:
+                    models = [row for row in models if "tools" in row["caps"] and row["name"] not in self.ws.failed_probes]
+                selected = routing.choose(models, kind,
                                           self.cfg.get("model"), self.agent.estimate_tokens() + len(text) // 3)
                 if selected != self.cfg.get("model"):
                     await self.switch_model(selected, announce=False)
                 await self.info(f"Auto · {kind} → {selected}")
+            if self.ws.link and not self.agent.connector_ready:
+                raise ValueError("Verbindung nur manuell verfügbar. /call, /connect models oder /connect off")
             if handoff is None and self.auto_index:
                 if self.cfg.get("_remote") or not terminal.local_host(self.cfg):
                     raise ValueError("Automatische Projektauszüge nur für lokale Modelle.")
@@ -2308,8 +2342,90 @@ class DGKNApp(App):
         finally:
             self._set_busy(False)
 
+    async def connection_models(self, pick=False):
+        rows = await asyncio.wait_for(routing.connector_models(self.client, self.cfg), 25)
+        rows = [(model, reason or ("Tool-Test fehlgeschlagen" if model["name"] in self.ws.failed_probes else ""))
+                for model, reason in rows]
+        eligible = [model for model, reason in rows if not reason]
+        lines = ["GitHub, SSH und weitere Konnektoren · Ollama-Metadaten"]
+        for model, reason in rows:
+            mark = "●" if model["name"] == self.cfg.get("model") else " "
+            lines.append(f"{mark} {model['name']} · {reason or 'lokal, Tool Calling gemeldet'}")
+        lines.append("/connect test prüft das aktive Modell ohne Zugriff auf Daten oder Konten."
+                     if eligible else "Kein passendes Modell. Manuell mit /call arbeiten.")
+        await self.info("\n".join(lines))
+        if pick and eligible:
+            choice = await self.push_screen_wait(ModelPicker(
+                eligible, self.cfg.get("model"), heading="Lokales Tool-Modell wählen · Esc für manuelle Bedienung"))
+            if choice:
+                await self.switch_model(choice)
+
+    async def profile(self, root, argument):
+        op, _, name = argument.partition(" ")
+        if op == "list" and not name:
+            await self.info("Profile für dieses Projekt · " + (", ".join(vault.names(root)) or "keine"))
+            return
+        if op not in ("save", "open", "delete") or not name:
+            raise ValueError("/vault list | save NAME | open NAME | delete NAME")
+        path = vault.path_for(root, name)
+        link = self.ws.link
+        if op == "save":
+            if not link or link.root != root:
+                raise ValueError("Zuerst eine Verbindung auswählen.")
+            if path.exists():
+                raise ValueError("Profil existiert bereits.")
+        elif not path.is_file():
+            raise ValueError("Profil nicht gefunden.")
+        if op == "delete":
+            decision = security.Decision(allowed=False, danger=True, reasons=["Das Profil wird dauerhaft gelöscht."])
+            answer = await self.ask_permission("vault", {}, "Profil löschen · " + name, str(root), decision)
+            if answer == "yes" and self.ws.trusted and self.ws.cwd == root:
+                path.unlink()
+                await self.info("Profil gelöscht. Eine aktive Verbindung bleibt bestehen.")
+            return
+        password = await self.push_screen_wait(ProfileInput("Passphrase für " + name +
+            (" · neu, mindestens 16 Zeichen" if op == "save" else ""), secret=True))
+        if not password:
+            return
+        if op == "save":
+            confirmation = await self.push_screen_wait(ProfileInput("Passphrase wiederholen", secret=True))
+            if confirmation is None:
+                return
+            if password != confirmation:
+                raise ValueError("Passphrasen stimmen nicht überein.")
+        if not self.ws.trusted or self.ws.cwd != root or self.ws.link is not link:
+            raise ValueError("Projekt oder Verbindung geändert.")
+        if op == "save":
+            await asyncio.to_thread(vault.save, link, name, password)
+            await self.info("Profil verschlüsselt gespeichert · " + name)
+            return
+        entry = await asyncio.to_thread(vault.read, root, name, password)
+        return await vault.restore(root, entry)
+
+    async def provider_login(self, root, argument):
+        provider = connectors.PROVIDERS.get("/" + argument)
+        if not provider:
+            raise ValueError("/login github | gitlab")
+        decision = security.Decision(allowed=False, danger=True, reasons=[
+            "Die Anbieter-CLI verwaltet deine Anmeldung außerhalb von DGKN.",
+            "Bei fehlendem OS-Schlüsselbund kann die CLI Zugangsdaten im Klartext speichern. Dann abbrechen."])
+        answer = await self.ask_permission("login", {}, "Anmelden · " + provider.label, provider.login, decision)
+        if answer != "yes" or not self.ws.trusted or root != self.ws.cwd:
+            return
+        if not self._driver or not self._driver.can_suspend:
+            raise ValueError(f"Im separaten Terminal ausführen: dgkn --login {argument}")
+        failure = None
+        with self.suspend():
+            try:
+                connectors.login(root, provider)
+            except (OSError, ValueError) as exc:
+                failure = exc
+        if failure:
+            raise failure
+        await self.info("Anmeldung abgeschlossen. Verbindung separat freigeben mit /connect " + argument)
+
     @work(exclusive=True, group="agent")
-    async def connection(self, argument, call=False, write=False):
+    async def connection(self, argument, call=False, write=False, command="/connect"):
         self._set_busy(True, "Konnektor")
         try:
             root = self.ws.cwd
@@ -2322,6 +2438,30 @@ class DGKNApp(App):
                     return await self.error('/call Werkzeug {"parameter":"Wert"}')
                 result = await links.confirmed(self.ws, self, name, json.loads(raw or "{}"))
                 return await self.info("Abgebrochen." if result is None else result)
+            link = None
+            if command == "/login":
+                return await self.provider_login(root, argument)
+            if command == "/vault":
+                link = await self.profile(root, argument)
+                if link is None:
+                    return
+            elif argument == "models":
+                return await self.connection_models(pick=True)
+            elif argument == "test":
+                passed = await asyncio.wait_for(routing.probe(self.client, self.cfg), 90)
+                if passed:
+                    self.ws.failed_probes.discard(self.cfg["model"])
+                else:
+                    self.ws.failed_probes.add(self.cfg["model"])
+                if self.agent:
+                    self.agent.refresh_system()
+                return await self.info("Tool-Test bestanden · kein Werkzeug ausgeführt." if passed else
+                                       "Kein gültiger Testaufruf. Nutze /call oder /connect models.")
+            elif argument == "ssh":
+                alias = await self.push_screen_wait(ProfileInput("SSH-Host oder Alias aus ~/.ssh/config · kein Passwort"))
+                if not alias:
+                    return
+                argument = "ssh " + alias.strip()
             if not argument:
                 await self.info(await connectors.status(root))
                 await self.info("Aktiv · " + self.ws.link.summary() if self.ws.link else "Keine aktive Verbindung.")
@@ -2332,7 +2472,7 @@ class DGKNApp(App):
                 self.ws.link = None
                 await self.info("Verbindung getrennt. Bestehende Kontenanmeldungen bleiben erhalten.")
             else:
-                link = await links.prepare(root, argument)
+                link = link or await links.prepare(root, argument)
                 reasons = ["Gilt für diese Sitzung und diesen Projektordner. Jeder Werkzeugaufruf fragt erneut."]
                 if link.provider:
                     reasons.append("Zugriff mit der Anbieter-CLI durch Abruf offener Issues prüfen.")
@@ -2349,18 +2489,29 @@ class DGKNApp(App):
                     return await self.info("Verbindung unverändert.")
                 if not self.ws.trusted or root != self.ws.cwd:
                     raise ValueError("Projekt geändert.")
-                await links.activate(link)
+                try:
+                    await links.activate(link)
+                except ValueError:
+                    if link.provider:
+                        await self.info("Falls die Anmeldung fehlt, nutze /login " + link.provider.label.lower())
+                    raise
                 if not self.ws.trusted or root != self.ws.cwd:
                     raise ValueError("Projekt geändert.")
                 self.ws.link = link
                 await self.info(("Ausgewählt · " if link.service else "Verbunden · ") + link.summary())
                 if not self.agent or not self.agent.connector_ready:
-                    await self.info("Direkter Zugriff mit /call. Für den Agenten ist ein lokales Modell mit Tool Calling nötig.")
+                    await self.info("Manuell mit /call. Der Agent braucht lokales Tool Calling · /connect models")
+                    if self.agent or self.models_cache:
+                        await self.connection_models(pick=True)
+                else:
+                    await self.info(f"{self.cfg['model']} · lokales Tool Calling gemeldet · /connect test")
             if self.agent:
                 self.agent.refresh_system()
                 self.agent.stats.ctx_used = self.agent.estimate_tokens()
             self.topbar.refresh()
-        except (ValueError, OSError, RuntimeError) as exc:
+        except asyncio.TimeoutError:
+            await self.error("Zeitlimit erreicht. Modell und Verbindung mit /caps und /connect prüfen.")
+        except terminal.ERRORS + (RuntimeError,) as exc:
             await self.error(str(exc))
         finally:
             self._set_busy(False)
@@ -2376,11 +2527,11 @@ class DGKNApp(App):
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
             arg = line[len(cmd):].strip()
             self.agent_worker = self.launch_agents(arg) if cmd == "/agents" else self.knowledge_command(cmd, arg)
-        elif cmd in ("/connect", "/call", "/brief", "/github", "/gitlab"):
+        elif cmd in ("/connect", "/call", "/vault", "/login", "/brief", "/github", "/gitlab"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
-            if cmd in ("/connect", "/call"):
-                self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call")
+            if cmd in ("/connect", "/call", "/vault", "/login"):
+                self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call", command=cmd)
             elif cmd == "/github" and args and args[0] in publish.ACTIONS:
                 self.agent_worker = self.connection(" ".join(args), write=True)
             elif cmd == "/brief":

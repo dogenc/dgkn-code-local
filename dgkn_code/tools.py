@@ -36,6 +36,7 @@ class Workspace:
         self.trusted = trusted
         self.history = history.History()
         self.link = None
+        self.failed_probes: set[str] = set()
         self.device_snapshot: dict = {}
         self.device_events: list[tuple[str, str, str]] = []
 

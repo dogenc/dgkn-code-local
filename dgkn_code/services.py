@@ -108,7 +108,8 @@ def ssh(root, target, action, args):
     if "unit" in args:
         cmd += " " + args["unit"]
     return process(root, "ssh", ["-T", "-x", "-a", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
-                                 "-oClearAllForwardings=yes", "-oConnectTimeout=8", target, cmd])
+                                 "-oClearAllForwardings=yes", "-oControlPath=none", "-oPermitLocalCommand=no",
+                                 "-oPreferredAuthentications=publickey", "-oConnectTimeout=8", target, cmd])
 
 
 def database(kind, action, args):
