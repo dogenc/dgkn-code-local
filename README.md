@@ -54,6 +54,8 @@
   <a href="#geräte-plugins"><img src="docs/readme/plugins.svg?v=2a5d3e3b073f" height="24" alt="Plugins"></a>
   <br>
   <a href="#android-per-usb-oder-wlan"><img src="docs/readme/adb.svg?v=44e71dd9d0fe" height="24" alt="ADB"></a>
+  <a href="#android-sdk-installieren"><img src="docs/readme/sdk.svg?v=fa7fe99dde39" height="24" alt="SDK"></a>
+  <a href="#fastboot-und-bootloader"><img src="docs/readme/fastboot.svg?v=2424bd9ced49" height="24" alt="Fastboot"></a>
   <a href="#wlan-wechseln"><img src="docs/readme/wlan.svg?v=c39c7a35eafe" height="24" alt="WLAN"></a>
   <a href="#bluetooth-low-energy"><img src="docs/readme/bluetooth.svg?v=0b5f25f7d98a" height="24" alt="Bluetooth"></a>
   <a href="#usb-und-esp-live-erkennen"><img src="docs/readme/usb.svg?v=8dcf5398d9f8" height="24" alt="USB"></a>
@@ -126,6 +128,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
 - [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
 - [Android-Forensik und OTA](#android-forensik-und-ota)
+  - [Android SDK installieren](#android-sdk-installieren)
+  - [Fastboot und Bootloader](#fastboot-und-bootloader)
 - [iOS-Forensik](#ios-forensik)
 - [Auto lesen](#auto-lesen)
   - [OBD-Menü und Messberichte](#obd-menü-und-messberichte)
@@ -314,6 +318,84 @@ Funkbefehle gesperrt. Die Fahrzeugdiagnose bleibt passiv.
 
 ## Android-Forensik und OTA
 
+### Android SDK installieren
+
+DGKN lädt auf Wunsch **nur die Werkzeuge** von Google. ROMs, Firmware,
+Systemabbilder, Treiber und ein JDK sind nicht enthalten. Für Windows, Linux
+und macOS sind Platform-Tools **37.0.3** (`adb`, `fastboot`) und Command-Line
+Tools **24.0** (`android`, `sdkmanager`, `avdmanager`, `apkanalyzer`, `lint`)
+hinterlegt. Die Downloads sind auf diese Versionen festgelegt. Prüfe bei
+Bedarf neuere Versionen auf [Googles SDK-Seite](https://developer.android.com/studio#command-tools).
+
+Wähle einen **neuen Ordner außerhalb deiner Projekte**. DGKN prüft beide
+ZIP-Dateien vor dem Entpacken mit SHA-256 und überschreibt keine bestehende
+SDK-Installation. Lies die [SDK-Lizenzbedingungen](https://developer.android.com/studio/terms).
+Gib bei Zustimmung `SDK` ein. Die folgenden Beispiele setzen die Pfade nur
+für das aktuelle Terminal. Für eine vorhandene Installation überspringst du
+den ersten Befehl und passt den Pfad an.
+
+**Windows · PowerShell**
+
+```powershell
+dgkn --android-setup "$HOME\DGKN-Android-SDK"
+$env:ANDROID_HOME = "$HOME\DGKN-Android-SDK"
+$env:Path = "$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"
+dgkn --android-tools
+```
+
+**Linux und macOS**
+
+```sh
+dgkn --android-setup "$HOME/DGKN-Android-SDK"
+export ANDROID_HOME="$HOME/DGKN-Android-SDK"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+dgkn --android-tools
+```
+
+`/android tools` oder „SDK Tools anzeigen“ prüft den PATH im Chat.
+`dgkn --android-tools --json` liefert die gefundenen Pfade. Starte die
+DGKN-Oberfläche nach einer Pfadänderung aus demselben Terminal neu.
+Für manche SDK-Werkzeuge brauchst du Java. Google leitet `sdkmanager`
+in dieser Version an `android sdk` weiter. Beim ersten Start kann Google
+die Android CLI nachladen. Unter Windows kann außerdem der
+[USB-Treiber des Herstellers](https://developer.android.com/studio/run/oem-usb)
+erforderlich sein.
+
+### Fastboot und Bootloader
+
+**Schreibzugriffe können alle persönlichen Daten löschen oder das Gerät
+unbrauchbar machen.** Sichere deine Daten vorab. Verwende nur ein eigenes,
+ausreichend geladenes Gerät und prüfe Modell, Hardwarevariante, Partition,
+Slot und Image anhand der Herstellerdokumentation. Keine Schreibzugriffe
+während einer Beweissicherung. Gerät während der Übertragung nicht trennen.
+
+1. Starte dein Gerät manuell in den Fastboot-Modus und verbinde genau ein
+   Gerät per USB. `dgkn --fastboot-info` liest Produktcode und Sperrstatus.
+   Geräte ohne die nötigen Fastboot-Angaben werden nicht unterstützt.
+2. **Nur falls erforderlich** und vom Hersteller vorgesehen, aktiviere die
+   OEM-Entsperrung in Android. `dgkn --fastboot-unlock PRODUKT` fordert
+   nach Eingabe von `RESET PRODUKT` den offiziellen Vorgang
+   `fastboot flashing unlock` an. Bestätige am Gerät. **Werksreset und
+   Datenverlust einplanen.** Herstellerfreigaben bleiben erforderlich.
+   Prüfe anschließend den tatsächlichen Status erneut.
+3. **Vorprüfung ohne Schreiben** mit
+   `dgkn --fastboot-check PRODUKT PARTITION DATEI SHA256`. Ersetze die
+   Platzhalter durch den Produktcode aus Schritt 1, den exakten Partitionsnamen
+   (bei A/B inklusive `_a` oder `_b`), eine lokale `.img`- oder `.bin`-Datei
+   und die 64-stellige SHA-256-Referenz einer vertrauenswürdigen Quelle.
+   Die Prüfung vergleicht Code, Prüfsumme und Größe mit der Zielpartition.
+   Bei Android-Sparse-Dateien zählt die im Header angegebene expandierte Größe.
+   **Die Prüfung kann die Kompatibilität des Inhalts nicht feststellen.**
+4. **Eine Partition schreiben** mit
+   `dgkn --fastboot-flash PRODUKT PARTITION DATEI SHA256`. Der Bootloader
+   muss bereits entsperrt sein. Nach der interaktiven Bestätigung prüft DGKN
+   die temporäre Kopie, das Gerät und die Zielgröße erneut. Es erfolgt kein
+   automatischer Neustart, Slotwechsel oder erneuter Flashversuch.
+
+Im Chat zeigen `/android fastboot` und „Bootloader entsperren“ ausschließlich
+die Anleitung. Nur die beiden Lesebefehle unterstützen `--json`. Für die
+Schreibbefehle brauchst du ein eigenes interaktives Terminal.
+
 ### Android-Forensik ohne KI
 
 Schreibe **„Starte Android Forensik“** oder wähle `/android` im Chat.
@@ -344,8 +426,8 @@ ADB kann den Gerätezustand verändern. Für Beweissicherung keine Updates start
 **„Android flashen“** oder `/android ota` zeigt im Chat nur die Anleitung.
 DGKN unterstützt offizielle A/B-OTA-ZIPs für Geräte mit gesperrtem Bootloader,
 grünem Verified Boot und passender Original-Recovery. Das ist ein eigener
-Terminalablauf über `adb sideload`. Googles webbasiertes Android Flash Tool,
-Fastboot-Partitionsimages, Entsperren, Root und Wipe sind nicht eingebunden.
+Terminalablauf über `adb sideload`. Für einzelne Partitionsimages und die offizielle OEM-Entsperrung
+gibt es einen [eigenen Fastboot-Ablauf](#fastboot-und-bootloader).
 
 **Vorbereitung.** Sichere deine Daten und lade den Akku. Ein fehlerhaftes Update
 kann zu Datenverlust oder Startproblemen führen. Nutze das für dein Gerät
@@ -1465,6 +1547,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/android tools` · `/android fastboot` | SDK-Werkzeuge prüfen und Fastboot-Anleitung anzeigen |
 | `/android` · `/android forensic` · `/android ota` | Android-Kurzbericht und OTA-Anleitung |
 | `/ios` · `/ios backup` · `/ios compare` | iOS-Metadaten prüfen, Backups inventarisieren und vergleichen |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
@@ -1890,6 +1973,7 @@ Code in `dgkn_code/`:
 | `context_view.py` | Aufteilung und Kürzung des Modellkontexts |
 | `inspection.py` | Ansichten für Kontext (F3) und Ergebnis (F4) |
 | `report.py` | Aufgabenergebnis: Diffs, Befehle, Teststatus |
+| `android_sdk.py` · `fastboot.py` | SDK einrichten, Bootloader prüfen, einzelne Partitionen flashen |
 | `android.py` | Android-Metadaten und interaktives A/B-OTA-Update |
 | `ios.py` · `ios_inventory.py` | USB, Backup-Inventar, Prüfsummen, Vergleich und optionaler Studio-Start |
 | `intent.py` | Befehle in normaler Sprache |

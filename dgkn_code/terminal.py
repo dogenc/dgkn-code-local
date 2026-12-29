@@ -299,6 +299,13 @@ def main(argv=None):
     group.add_argument("--login", choices=["github", "gitlab"], help="Anmeldung über die offizielle Anbieter-CLI")
     group.add_argument("--obd-report", metavar="CSV", help="Motorwerte aus Projekt-CSV ohne Modell auswerten")
     group.add_argument("--obd-compare", nargs=2, metavar=("A", "B"), help="Zwei Motoraufzeichnungen vergleichen")
+    group.add_argument("--android-tools", action="store_true", help="Android SDK-Werkzeuge im PATH prüfen")
+    group.add_argument("--android-setup", metavar="ORDNER", help="Google SDK-Werkzeuge separat installieren")
+    group.add_argument("--fastboot-info", action="store_true", help="Fastboot-Gerät und Sperrstatus anzeigen")
+    group.add_argument("--fastboot-unlock", metavar="PRODUKT", help="OEM-Entsperrung mit Werksreset anfordern")
+    for action in ("check", "flash"):
+        group.add_argument("--fastboot-" + action, nargs=4, metavar=("PRODUKT", "PARTITION", "IMAGE", "SHA256"),
+                           help="Partitionsimage prüfen" if action == "check" else "Einzelne Partition flashen")
     group.add_argument("--android-forensics", action="store_true", help="Android-Metadaten über autorisiertes ADB")
     group.add_argument("--android-ota", nargs=2, metavar=("ZIP", "SHA256"), help="Android-OTA nur vorprüfen")
     group.add_argument("--android-flash", nargs=2, metavar=("ZIP", "SHA256"), help="Interaktives OTA-Sideload")
@@ -336,6 +343,27 @@ def main(argv=None):
                 print(message, file=sys.stderr)
             raise SystemExit(1)
         print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else obd.render_reports(result))
+        return
+    fb = next((name for name in ("info", "check", "flash", "unlock")
+               if getattr(a, "fastboot_" + name) is not None and getattr(a, "fastboot_" + name) is not False), None)
+    if a.android_tools or a.android_setup is not None or fb:
+        from . import android_sdk, fastboot
+        if a.model or a.path != "." or (a.json and (fb in ("flash", "unlock") or a.android_setup is not None)):
+            parser.error("Schreibzugriffe nur interaktiv. Kein Modell oder Projekt angeben.")
+        try:
+            if fb:
+                args = getattr(a, "fastboot_" + fb)
+                result = fastboot.run(Path.cwd(), fb, args if isinstance(args, list) else [args])
+            else:
+                result = android_sdk.status() if a.android_tools else android_sdk.install(a.android_setup)
+        except (ValueError, OSError, RuntimeError, EOFError) as exc:
+            message = str(exc) if isinstance(exc, ValueError) else "SDK- oder Fastboot-Fehler. Verbindung und Pfad prüfen."
+            if a.json:
+                print(json.dumps({"ok": False, "error": message}))
+            else:
+                print(message, file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else render(result))
         return
     if a.android_forensics or a.android_ota or a.android_flash:
         from . import android

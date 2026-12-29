@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import android, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
+from . import android, android_sdk, fastboot, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -82,7 +82,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/wifi", "list|status|connect PROFIL", "Gespeichertes WLAN auswählen"),
         ("/bluetooth", "scan", "Bluetooth-LE-Geräte anzeigen"),
         ("/connect ble", "ADRESSE", "Bluetooth-LE-Sensor auswählen und prüfen"),
-        ("/android", "[forensic | ota]", "Android-Forensik ohne KI und OTA-Anleitung"),
+        ("/android", "[forensic | ota | fastboot | tools]", "Android-Forensik ohne KI und OTA-Anleitung"),
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
         ("/ios", "[backup ORDNER | compare]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
@@ -2598,16 +2598,26 @@ class DGKNApp(App):
         try:
             root = self.ws.cwd
             if command == "/android":
-                if argument not in ("", "ota", "forensic"):
-                    raise ValueError("/android · forensic oder ota")
+                if argument not in ("", "ota", "forensic", "fastboot", "tools"):
+                    raise ValueError("/android · forensic, ota, fastboot oder tools")
+                if argument == "fastboot":
+                    return await self.info(fastboot.GUIDE)
+                if argument == "tools":
+                    return await self.info(terminal.render(android_sdk.status()))
                 if argument == "ota":
                     return await self.info(android.GUIDE)
                 choices = [("forensic", "Lokale Metadaten und Anzahl sichtbarer Drittanbieterpakete lesen")]
                 if not argument:
-                    choices.append(("ota", "Anleitung für OTA-Prüfung und Update anzeigen"))
+                    choices.extend([("ota", "Anleitung für OTA-Prüfung und Update anzeigen"),
+                                    ("fastboot", "Fastboot · Flashen und Entsperren erklären"),
+                                    ("tools", "SDK-Werkzeuge anzeigen")])
                 action = await self.push_screen_wait(CommandPicker(
                     "Android · genau ein eigenes, autorisiertes Gerät · ohne KI\n"
                     "Enter bestätigt die Auswahl. Esc bricht ab.", choices))
+                if action == "fastboot":
+                    return await self.info(fastboot.GUIDE)
+                if action == "tools":
+                    return await self.info(terminal.render(android_sdk.status()))
                 if action == "ota":
                     return await self.info(android.GUIDE)
                 if action == "forensic" and root == self.ws.cwd and self.ws.trusted:
