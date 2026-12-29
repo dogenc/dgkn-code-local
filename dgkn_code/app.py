@@ -85,6 +85,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
         ("/ios", "[backup ORDNER | compare]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
+        ("/obd", "[report | compare | ports | live]", "Motorwerte und Messberichte ohne KI"),
         ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
         ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
         ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
@@ -680,7 +681,7 @@ class ModelPicker(FitToWindow, ModalScreen[str | None]):
         self.dismiss(event.option.id)
 
 
-class IOSPicker(FitToWindow, ModalScreen[str | None]):
+class CommandPicker(FitToWindow, ModalScreen[str | None]):
     FIT = ("#picker", "#picker-list", 12)
     BINDINGS = [Binding("escape", "dismiss(None)", show=False)]
 
@@ -699,6 +700,10 @@ class IOSPicker(FitToWindow, ModalScreen[str | None]):
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected):
         self.dismiss(None if event.option.id == "cancel" else event.option.id)
+
+
+class IOSPicker(CommandPicker):
+    """Selection screen for iOS operations."""
 
 
 class EffortPicker(FitToWindow, ModalScreen[str | None]):
@@ -1023,7 +1028,7 @@ class DGKNApp(App):
     Button:focus {{ border: tall {T.CYAN}; text-style: bold; }}
     OptionList {{ scrollbar-color: {T.LINE2}; }}
     OptionList > .option-list--option-highlighted {{ background: {T.DECK2}; color: {T.TEXT}; text-style: bold; }}
-    PermissionScreen, IOSPicker, ModelPicker, EffortPicker, SkillInstallScreen, SkillActivateScreen {{ align: center middle; background: #000000 60%; }}
+    PermissionScreen, CommandPicker, ModelPicker, EffortPicker, SkillInstallScreen, SkillActivateScreen {{ align: center middle; background: #000000 60%; }}
     #activate-box {{ width: 80%; max-width: 100; height: auto; background: #17142a; border: round #a77bff; padding: 1 2; }}
     #activate-buttons {{ height: auto; margin-top: 1; align-horizontal: center; }}
     #activate-buttons Button {{ margin: 0 1; }}
@@ -1839,7 +1844,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/ios", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
+        if (m.command if m else text).split()[0].lower() not in ("/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2526,11 +2531,66 @@ class DGKNApp(App):
             result = await asyncio.to_thread(wireless.adb, root, op, target, pin)
         await self.info(result)
 
+    async def obd_menu(self, root, action):
+        active = self.ws.link if self.ws.link and self.ws.link.service == "obd" else None
+        if not action:
+            choices = []
+            if active:
+                for key, label in (("sources", "Empfänger anzeigen"), ("summary", "Motorwerte anzeigen"),
+                                   ("codes", "Bereits gesendete Motorcodes anzeigen")):
+                    if key in active.catalog:
+                        choices.append((key, label))
+            choices.extend([("report", "CSV · Messbericht ohne KI"),
+                            ("compare", "CSV · zwei Aufzeichnungen vergleichen"),
+                            ("ports", "Mögliche Empfänger anzeigen · kein Port wird geöffnet"),
+                            ("live", "Passiven Empfänger auswählen")])
+            if active:
+                choices.append(("off", "OBD-Modus verlassen"))
+            action = await self.push_screen_wait(CommandPicker(
+                "OBD · Motorwerte ohne KI · Esc bricht ab\n" + services.obd.SAFETY, choices))
+        if not action:
+            return
+        if action in ("report", "compare"):
+            names = []
+            for side in ("AB" if action == "compare" else "A"):
+                name = await self.push_screen_wait(ProfileInput(f"Messung {side} · CSV relativ zum Projekt"))
+                if not name:
+                    return
+                names.append(name.strip().strip('"'))
+            if not await self.push_screen_wait(CommandPicker(
+                    "Motorwerte aus Projektdateien lesen?\n" + "\n".join(names),
+                    [("read", "Lokal auswerten · ohne Modell")])):
+                return
+            if root != self.ws.cwd or not self.ws.trusted:
+                raise ValueError("Projekt geändert.")
+            result = await asyncio.to_thread(services.obd.reports, root, *names)
+            await self.info(services.obd.render_reports(result))
+        elif action == "ports":
+            await self.info(await asyncio.to_thread(services.obd.sources))
+        elif action == "live":
+            target = await self.push_screen_wait(ProfileInput("Nur passiver Empfänger · serial-ID:38400 oder can0"))
+            if not target:
+                return
+            if not (services.obd.SERIAL.fullmatch(target) or services.obd.CAN.fullmatch(target)):
+                raise ValueError("Ungültiger Empfänger. /obd ports zeigt die möglichen Quellen.")
+            return "obd " + target, False
+        elif active and action == "off":
+            return "off", False
+        elif active and action in ("sources", "summary", "codes") and action in active.catalog:
+            return action, True
+        else:
+            raise ValueError("/obd · report, compare, ports oder live")
+
     @work(exclusive=True, group="agent")
     async def connection(self, argument, call=False, write=False, command="/connect"):
         self._set_busy(True, "Konnektor")
         try:
             root = self.ws.cwd
+            if command == "/obd":
+                choice = await self.obd_menu(root, argument.lower())
+                if not choice:
+                    return
+                argument, call = choice
             if command in wireless.USAGE:
                 return await self.radio_command(root, command, argument)
             if write:
@@ -2623,7 +2683,9 @@ class DGKNApp(App):
                 if link.service in ("obd", "tv", "electronics") and not link.target:
                     await self.info("Quellen anzeigen mit /call " + ("sources" if link.service == "obd" else "list"))
                 await self.info(("Ausgewählt · " if link.service and not check_ssh else "Verbunden · ") + link.summary())
-                if not self.agent or not self.agent.connector_ready:
+                if command == "/obd":
+                    await self.info("Mit /obd Motorwerte oder Codes wählen. Jeder Abruf braucht eine Freigabe.")
+                elif not self.agent or not self.agent.connector_ready:
                     await self.info("Manuell mit /call. Der Agent braucht lokales Tool Calling · /connect models")
                     if self.agent or self.models_cache:
                         await self.connection_models(pick=True)
@@ -2729,7 +2791,7 @@ class DGKNApp(App):
         cmd, args = parts[0].lower(), parts[1:]
         c = self.cfg
         if self.ws.link and self.ws.link.service == "obd" and cmd not in (
-                "/exit", "/quit", "/q", "/connect", "/call", "/caps", "/help", "/menu",
+                "/exit", "/quit", "/q", "/obd", "/connect", "/call", "/caps", "/help", "/menu",
                 "/vault", "/stop", "/dash", "/model", "/new", "/clear"):
             return await self.error("Im OBD-Modus sind nur passive Abfragen und Sitzungsbefehle verfügbar.")
         if cmd in ("/exit", "/quit", "/q"):
@@ -2743,10 +2805,10 @@ class DGKNApp(App):
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
             arg = line[len(cmd):].strip()
             self.agent_worker = self.launch_agents(arg) if cmd == "/agents" else self.knowledge_command(cmd, arg)
-        elif cmd in ("/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE, "/brief", "/github", "/gitlab"):
+        elif cmd in ("/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE, "/brief", "/github", "/gitlab"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
-            if cmd in ("/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE):
+            if cmd in ("/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE):
                 self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call", command=cmd)
             elif cmd == "/github" and args and args[0] in publish.ACTIONS:
                 self.agent_worker = self.connection(" ".join(args), write=True)

@@ -174,6 +174,12 @@ def connection(text):
     if m:
         op = {"verbinde": "connect", "trenne": "disconnect"}.get(m[1].lower(), "pair")
         return Match(f"/adb {op} {m[2]}", "ADB über das lokale Netz")
+    if re.fullmatch(r"(?:(?:starte|öffne) )?(?:den )?obd(?:[ -]commander)?(?: starten| öffnen)?", t, re.I):
+        return Match("/obd", "passive Motorwerte und lokale Messberichte")
+    if re.fullmatch(r"obd[ -](?:bericht|messbericht)(?: erstellen)?", t, re.I):
+        return Match("/obd report", "CSV lokal auswerten")
+    if re.fullmatch(r"(?:zwei )?obd[ -](?:aufzeichnungen|messungen) vergleichen", t, re.I):
+        return Match("/obd compare", "zwei Motoraufzeichnungen vergleichen")
     if re.fullmatch(r"(?:auto|obd|fahrzeug|motorsteuergerät) (?:lesen|auslesen|verbinden)|"
                     r"verbinde (?:mein )?(?:auto|fahrzeug|obd)", t, re.I):
         return Match("/connect obd", "passive Motorwerte · keine Fahrzeugbefehle")

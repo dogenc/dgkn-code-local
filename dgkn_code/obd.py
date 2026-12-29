@@ -142,6 +142,18 @@ def can_samples(name, parser):
 
 
 def recording(path):
+    for _, pid, value in timed_recording(path):
+        yield pid, value
+
+
+def timed_recording(path):
+    try:
+        yield from parse_csv(path)
+    except (csv.Error, UnicodeError):
+        raise ValueError("Keine gültige UTF-8-Messdatei.") from None
+
+
+def parse_csv(path):
     with path.open("rb") as f:
         data = f.read(24_000_001)
     if len(data) > 24_000_000:
@@ -167,7 +179,7 @@ def recording(path):
                 or not math.isfinite(value) or not offset <= value <= offset + scale * (256**width - 1)):
             continue
         last[pid] = when
-        yield pid, value
+        yield when, pid, value
 
 
 def read(root, target, action, args):
@@ -204,4 +216,60 @@ def read(root, target, action, args):
         label, unit = METRICS[pid][:2]
         lines.append(f"{pid} {label} · {value:.3f} {unit} · Min {low:.3f} · Max {high:.3f} "
                      f"· Δ {value-first:+.3f} · n={count}")
+    return "\n".join(lines)
+
+
+def report(root, name):
+    """Streaming channel statistics. Never retain identifiers or raw CSV fields."""
+    channels = {}
+    for when, pid, value in timed_recording(csv_file(root, name)):
+        label, unit = METRICS[pid][:2]
+        row = channels.setdefault(pid, dict(label=label, unit=unit, count=0, start=when,
+                                            first=value, minimum=value, maximum=value, mean=0.0))
+        row["count"] += 1
+        row["mean"] += (value - row["mean"]) / row["count"]
+        row["minimum"] = min(row["minimum"], value)
+        row["maximum"] = max(row["maximum"], value)
+        row["last"] = value
+        row["seconds"] = (when - row["start"]).total_seconds()
+    if not channels:
+        raise ValueError("Keine gültigen Motorwerte aus 7E8 in der CSV.")
+    for row in channels.values():
+        del row["start"]
+        row["hz"] = (row["count"] - 1) / row["seconds"] if row["seconds"] else None
+    return channels
+
+
+def reports(root, *names):
+    if len(names) not in (1, 2):
+        raise ValueError("Eine oder zwei Messdateien angeben.")
+    a = report(root, names[0])
+    result = {"ecu": "7E8", "A": a}
+    if len(names) == 2:
+        b = report(root, names[1])
+        result["B"] = b
+        result["mean_delta"] = {pid: b[pid]["mean"] - a[pid]["mean"]
+                                for pid in sorted(a.keys() & b.keys())}
+    return result
+
+
+def render_reports(result):
+    lines = ["Motor · CSV · 7E8 · nur gültige Messpunkte · keine Diagnose"]
+    for side in ("A", "B"):
+        if side not in result:
+            continue
+        lines.append(f"Messung {side}")
+        for pid, row in sorted(result[side].items()):
+            rate = "–" if row["hz"] is None else f"{row['hz']:.3f} Hz"
+            lines.append(f"{pid} {row['label']} · Ø {row['mean']:.3f} {row['unit']} · "
+                         f"Min {row['minimum']:.3f} · Max {row['maximum']:.3f} · "
+                         f"Start {row['first']:.3f} · Ende {row['last']:.3f} · "
+                         f"n={row['count']} · {row['seconds']:.3f} s · {rate}")
+    if "B" in result:
+        lines.append("Mittelwert B minus A · nur gemeinsame Kanäle")
+        if not result["mean_delta"]:
+            lines.append("Keine gemeinsamen Kanäle.")
+        for pid, delta in result["mean_delta"].items():
+            label, unit = METRICS[pid][:2]
+            lines.append(f"{pid} {label} · {delta:+.3f} {unit}")
     return "\n".join(lines)

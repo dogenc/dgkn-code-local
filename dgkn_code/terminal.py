@@ -297,6 +297,8 @@ def main(argv=None):
     group.add_argument("--review", action="store_true", help="Lokalen Git-Diff prüfen")
     group.add_argument("--commit-message", action="store_true", help="Commit-Text aus vorgemerkten Änderungen")
     group.add_argument("--login", choices=["github", "gitlab"], help="Anmeldung über die offizielle Anbieter-CLI")
+    group.add_argument("--obd-report", metavar="CSV", help="Motorwerte aus Projekt-CSV ohne Modell auswerten")
+    group.add_argument("--obd-compare", nargs=2, metavar=("A", "B"), help="Zwei Motoraufzeichnungen vergleichen")
     group.add_argument("--ios-usb", action="store_true", help="iPhone oder iPad ohne Modell prüfen")
     group.add_argument("--ios-backup", metavar="ORDNER", help="Lokales Apple-Backup inventarisieren")
     group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help="Apple-Backup-Indizes vergleichen")
@@ -312,6 +314,21 @@ def main(argv=None):
         parser.error("--staged benötigt --review oder --team")
     if a.file and (mode not in ("ask", "plan", "team") or len(a.file) > 12):
         parser.error("Bis zu zwölf --file mit -p, --team oder --plan angeben")
+    if a.obd_report is not None or a.obd_compare:
+        from . import obd
+        if a.model:
+            parser.error("OBD-Berichte laufen ohne Modell.")
+        try:
+            result = obd.reports(Path(a.path).expanduser().resolve(), *(a.obd_compare or [a.obd_report]))
+        except (ValueError, OSError, RuntimeError) as exc:
+            message = str(exc) if isinstance(exc, ValueError) else "Messdatei nicht lesbar."
+            if a.json:
+                print(json.dumps({"ok": False, "error": message}))
+            else:
+                print(message, file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else obd.render_reports(result))
+        return
     if a.ios_usb or a.ios_backup is not None or a.ios_compare:
         from . import ios, ios_inventory
         if a.model or a.path != ".":

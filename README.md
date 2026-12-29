@@ -92,7 +92,7 @@ oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprof
 Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
 
 Mit `/ios` startest du die [iOS-Forensik](#ios-forensik) auch ohne Modell.
-Mit `/radios` prüfst du [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android). Du kannst [Motorwerte passiv auswerten](#auto-lesen) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
+Mit `/radios` prüfst du [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android). Mit `/obd` kannst du [Motorwerte passiv auswerten und Messungen vergleichen](#obd-menü-und-messberichte) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
 
 [Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
 
@@ -126,6 +126,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
 - [iOS-Forensik](#ios-forensik)
 - [Auto lesen](#auto-lesen)
+  - [OBD-Menü und Messberichte](#obd-menü-und-messberichte)
 - [Fernseher und Elektronik](#fernseher-und-elektronik)
 - [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
 - [Was kann mein Modell?](#was-kann-mein-modell)
@@ -416,6 +417,42 @@ oder Gurtstrafferfunktion, keine Stellgliedtests, keine Codierung und kein
 Fehlerlöschen. Der lokale Agent hat bei aktiver OBD-Auswahl ausschließlich
 Zugriff auf die angezeigten Konnektoraktionen. Er kann weder Shell noch
 andere Gerätewerkzeuge verwenden. Die Freigabe gilt jeweils für einen Aufruf.
+
+### OBD-Menü und Messberichte
+
+Schreibe **„Starte OBD Commander“** oder gib `/obd` ein. Das Menü läuft direkt
+in DGKN Code Local, ohne separate Anwendung und ohne Modell. Wähle eine
+CSV-Auswertung oder einen passiven Empfänger. Im Chat bestätigst du die
+Dateiauswahl vor dem Lesen. Mit Esc brichst du ab.
+
+| Eingabe | Funktion |
+|---|---|
+| `/obd report` oder „OBD-Bericht erstellen“ | Messwerte einer Aufzeichnung auswerten |
+| `/obd compare` oder „Zwei OBD-Messungen vergleichen“ | Zwei Projektdateien auswählen und gemeinsame Kanäle vergleichen |
+| `/obd ports` | Mögliche serielle Empfänger und SocketCAN-Schnittstellen anzeigen, ohne sie zu öffnen |
+| `/obd live` | Passiven Empfänger wählen und Freigabe prüfen |
+| `/obd` bei gewähltem Empfänger | Motorwerte oder bereits gesendete Motorcodes für vier Sekunden empfangen oder OBD-Modus verlassen |
+
+**Direkt in der Shell** liest DGKN die angegebenen CSV-Dateien sofort. Die
+Befehle öffnen keinen Fahrzeuganschluss und benötigen kein Ollama.
+Verwende relative Pfade innerhalb des Projektordners.
+
+```sh
+dgkn --obd-report docs/examples/motor.csv
+dgkn --obd-report docs/examples/motor.csv --json
+dgkn --obd-compare vorher.csv nachher.csv --json
+```
+
+Der Bericht enthält pro Kanal Start- und Endwert, Minimum, Maximum,
+arithmetischen Mittelwert, Anzahl, Zeitspanne und mittlere Abtastrate.
+Die Beispielmessung ergibt für die Drehzahl **820 U/min** bei **1 Hz**.
+Die Rate ist die Zahl der Intervalle geteilt durch die verstrichene Zeit.
+Fehlt eine positive Zeitspanne, steht im Bericht ein Strich und im JSON `null`.
+
+Beim Vergleich enthält `mean_delta` die Differenz der Mittelwerte **B minus A**
+je gemeinsamer PID. Ein fehlender Kanal zählt nicht als Null. Vergleiche
+Aufnahmen unter ähnlichen Betriebsbedingungen. Geänderte Mittelwerte allein
+belegen weder einen Defekt noch eine erfolgreiche Reparatur.
 
 ### Ohne Fahrzeug ausprobieren
 
@@ -1330,6 +1367,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 | `/ios` · `/ios backup` · `/ios compare` | iOS-Metadaten prüfen, Backups inventarisieren und vergleichen |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
 | `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
+| `/obd` · `/obd report` · `/obd compare` | Passiven Empfang auswählen oder Aufzeichnungen lokal vergleichen |
 | `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
 | `/ssh [BENUTZER@HOST:PORT]` | Interaktives SSH-Terminal öffnen, mit `exit` zurückkehren |
 | `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |
@@ -1423,6 +1461,7 @@ vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Ab
 
 Du musst dir keine Slash-Befehle merken. DGKN erkennt eindeutige Steuersätze im Chat und führt sie als Befehl aus:
 
+- „Starte OBD Commander“ → `/obd` für Messberichte und passive Motorwerte
 - „Starte iOS-Forensik“ oder „Lies mein iPhone aus“ → `/ios` mit Auswahl vor dem Lesen
 - „such nach skills für pdf“ → `/skills find pdf`
 - „mach den skill superpowers aus“ → `/skills off superpowers`, „schalt skill pdf an“ → `/skills on pdf`
