@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
+from . import config, connectors, drafts, estimate, hw, intent, ios, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -84,6 +84,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/connect ble", "ADRESSE", "Bluetooth-LE-Sensor auswählen und prüfen"),
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
+        ("/ios", "[backup ORDNER]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
         ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
         ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
         ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
@@ -679,6 +680,27 @@ class ModelPicker(FitToWindow, ModalScreen[str | None]):
         self.dismiss(event.option.id)
 
 
+class IOSPicker(FitToWindow, ModalScreen[str | None]):
+    FIT = ("#picker", "#picker-list", 12)
+    BINDINGS = [Binding("escape", "dismiss(None)", show=False)]
+
+    def __init__(self, heading, choices):
+        super().__init__()
+        self.heading, self.choices = heading, choices
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="picker"):
+            yield Static(Text(self.heading, style=f"bold {ACCENT2}"))
+            yield OptionList(*(Option(Text(label), id=key) for key, label in self.choices),
+                             Option("Abbrechen", id="cancel"), id="picker-list")
+
+    def on_mount(self):
+        self.query_one(OptionList).focus()
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected):
+        self.dismiss(None if event.option.id == "cancel" else event.option.id)
+
+
 class EffortPicker(FitToWindow, ModalScreen[str | None]):
     FIT = ("#picker", "#picker-list", 24)
     BINDINGS = [Binding("escape", "dismiss(None)", show=False)]
@@ -1001,7 +1023,7 @@ class DGKNApp(App):
     Button:focus {{ border: tall {T.CYAN}; text-style: bold; }}
     OptionList {{ scrollbar-color: {T.LINE2}; }}
     OptionList > .option-list--option-highlighted {{ background: {T.DECK2}; color: {T.TEXT}; text-style: bold; }}
-    PermissionScreen, ModelPicker, EffortPicker, SkillInstallScreen, SkillActivateScreen {{ align: center middle; background: #000000 60%; }}
+    PermissionScreen, IOSPicker, ModelPicker, EffortPicker, SkillInstallScreen, SkillActivateScreen {{ align: center middle; background: #000000 60%; }}
     #activate-box {{ width: 80%; max-width: 100; height: auto; background: #17142a; border: round #a77bff; padding: 1 2; }}
     #activate-buttons {{ height: auto; margin-top: 1; align-horizontal: center; }}
     #activate-buttons Button {{ margin: 0 1; }}
@@ -1817,7 +1839,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
+        if (m.command if m else text).split()[0].lower() not in ("/ios", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2618,6 +2640,70 @@ class DGKNApp(App):
         finally:
             self._set_busy(False)
 
+    @work(exclusive=True, group="agent")
+    async def ios_forensics(self, arg):
+        self._set_busy(True, "iOS-Forensik")
+        try:
+            folder = None
+            if arg:
+                action, _, path = arg.partition(" ")
+                if action.lower() != "backup" or not path.strip().strip('"'):
+                    raise ValueError('/ios oder /ios backup "Ordner"')
+                try:
+                    folder = self.ws.cwd / Path(path.strip().strip('"')).expanduser()
+                except RuntimeError:
+                    raise ValueError("Backup-Pfad konnte nicht aufgelöst werden.") from None
+            source = f"Backup · {folder}" if folder else "USB · ein entsperrtes iPhone oder iPad"
+            choices = [("local", "DGKN iOS-Forensik · nur Metadaten lesen, ohne KI"),
+                       ("model", "Ein lokales Modell · Kurzbefund nach Vorschau"),
+                       ("team", "Drei lokale Agenten · Modelle einzeln wählen")]
+            if not folder and os.name == "nt":
+                choices.append(("studio", "DGKN iOS-Forensik Studio öffnen · Windows"))
+            mode = await self.push_screen_wait(IOSPicker(
+                f"{source}\nNur mit Berechtigung lesen. Enter startet die Auswahl · Esc bricht ab.", choices))
+            if not mode:
+                return
+            if mode == "studio":
+                exe = ios.studio_path()
+                if await self.push_screen_wait(IOSPicker(f"Vertraute Anwendung starten?\n{exe}",
+                                                         [("open", "Studio ohne Datenübergabe öffnen")])):
+                    ios.launch(exe)
+                    await self.info("Studio gestartet. Die weitere Analyse erfolgt dort.")
+                return
+
+            selected = []
+            cfg = dict(self.cfg)
+            if mode != "local":
+                models = await asyncio.wait_for(routing.available(self.client, cfg), 30)
+                for role in (ios.ROLES if mode == "team" else ["Befund"]):
+                    name = await self.push_screen_wait(ModelPicker(models, cfg.get("model"),
+                                                                   heading=f"iOS · {role} · lokales Modell wählen"))
+                    if not name:
+                        return
+                    selected.append((role, name))
+
+            report = (await asyncio.to_thread(ios.backup, folder) if folder
+                      else await asyncio.wait_for(ios.usb(), 25))
+            await self.info("DGKN iOS-Forensik · lokale Vorschau\n" + report)
+            if not selected:
+                return
+            names = ", ".join(name for _, name in selected)
+            if not await self.push_screen_wait(IOSPicker(
+                    f"Nur diese Werte an {names} senden?\n{report}",
+                    [("send", "Einmalig lokal analysieren · ohne Werkzeuge")])):
+                return
+            for role, name in selected:
+                result = await terminal.run(self.ws.cwd, dict(cfg, model=name), "ask",
+                                            ios.ROLES[role] + ios.TASK, stdin=report)
+                await self.info(f"{role} · {name}\n" + terminal.render(result))
+        except asyncio.TimeoutError:
+            await self.error("Zeitlimit bei der iOS-Prüfung erreicht.")
+        except terminal.ERRORS as exc:
+            await self.error(str(exc) if isinstance(exc, ValueError) else
+                             "iOS-Prüfung fehlgeschlagen. Studio-Pfad oder lokales Ollama prüfen.")
+        finally:
+            self._set_busy(False)
+
     async def handle_command(self, line: str) -> None:
         parts = line.split(maxsplit=2)
         cmd, args = parts[0].lower(), parts[1:]
@@ -2628,6 +2714,10 @@ class DGKNApp(App):
             return await self.error("Im OBD-Modus sind nur passive Abfragen und Sitzungsbefehle verfügbar.")
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
+        elif cmd == "/ios":
+            if not self.ws.trusted or self.busy:
+                return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
+            self.agent_worker = self.ios_forensics(line[len(cmd):].strip())
         elif cmd in ("/agents", "/index", "/find", "/learn", "/recall", "/auto", "/image"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")

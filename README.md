@@ -65,6 +65,8 @@
   <a href="#fernseher-und-elektronik"><img src="docs/readme/tv.svg?v=b46250ac0b8b" height="24" alt="TV"></a>
   <a href="#fernseher-und-elektronik"><img src="docs/readme/home-assistant.svg?v=748124dd462d" height="24" alt="Home Assistant"></a>
   <a href="#fernseher-und-elektronik"><img src="docs/readme/sensoren.svg?v=1fd6c2548796" height="24" alt="Sensoren"></a>
+  <a href="#ios-forensik"><img src="docs/readme/ios.svg?v=0efe9b13581c" height="24" alt="iOS"></a>
+  <a href="#ios-forensik"><img src="docs/readme/forensik.svg?v=0841f185af7e" height="24" alt="Forensik"></a>
   <a href="#auto-lesen"><img src="docs/readme/auto.svg?v=1175334cebf7" height="24" alt="Auto"></a>
   <a href="#passive-live-werte"><img src="docs/readme/obd.svg?v=fd5928896846" height="24" alt="OBD"></a>
 </p>
@@ -89,6 +91,7 @@ die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellko
 oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprofile).
 Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
 
+Mit `/ios` startest du die [iOS-Forensik](#ios-forensik) auch ohne Modell.
 Mit `/radios` prüfst du [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android). Du kannst [Motorwerte passiv auswerten](#auto-lesen) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
 
 [Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
@@ -121,6 +124,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
 - [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
+- [iOS-Forensik](#ios-forensik)
 - [Auto lesen](#auto-lesen)
 - [Fernseher und Elektronik](#fernseher-und-elektronik)
 - [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
@@ -154,6 +158,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[iOS-Forensik](#ios-forensik)** – iPhone, iPad oder Apple-Backup ohne Modell prüfen. Auf Wunsch den Kurzbefund von lokalen Modellen erklären lassen.
 - **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
 - **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
 - **[MCP und Konnektoren](#konnektoren-und-mcp)** direkt oder über lokale Modelle nutzen.
@@ -301,6 +306,63 @@ ausgelassen. Gerätekennungen und Profile können im Terminal sichtbar sein.
 Bei ausgewähltem BLE- oder ADB-Ziel kann das Modell nur die angebotenen
 Konnektoraktionen nach Freigabe verwenden. Im OBD-Modus sind die separaten
 Funkbefehle gesperrt. Die Fahrzeugdiagnose bleibt passiv.
+
+## iOS-Forensik
+
+Gib **„Starte iOS-Forensik“**, **„Lies mein iPhone aus“** oder `/ios` in einem
+vertrauten Projekt ein. Bei deaktivierter Spracherkennung (`/nl aus`) funktioniert
+`/ios` weiterhin. Nutze nur eigene Geräte oder Backups, für die du eine Freigabe hast.
+
+| Auswahl | Was passiert |
+|---|---|
+| DGKN iOS-Forensik | Zeigt die Metadaten direkt im Terminal. Kein Modell erforderlich. |
+| Ein lokales Modell | Du wählst das Modell und bestätigst die angezeigten Werte vor der Anfrage. |
+| Drei lokale Agenten | Wähle je ein Modell für Befund, Prüfung und nächste Schritte. Dasselbe Modell ist mehrfach möglich. |
+| Studio öffnen | Startet die installierte Windows-Anwendung nach Pfadbestätigung. Keine Übergabe von Chat, Backup oder Gerätewerten. |
+
+### iPhone oder iPad per USB
+
+Installiere im Repository mit der Python-Umgebung von `dgkn` das optionale Extra
+`python -m pip install ".[ios]"`. Verbinde genau ein Gerät per Datenkabel.
+Entsperre es und bestätige das Vertrauen am Gerät. Bei Verbindungsproblemen
+prüfe unter Windows den Apple Mobile Device Service, unter Linux `usbmuxd`.
+
+`/ios` nutzt wie DGKN iOS-Forensik
+`pymobiledevice3` ohne automatisches Pairing. Die Vorschau zeigt Gerätetyp,
+Systemversion, Build und, soweit verfügbar, die Verschlüsselungseinstellung
+für das **nächste** Backup. Die CLI erstellt kein Backup und ändert keine Geräteeinstellungen.
+
+### Apple-Backup ohne Gerät prüfen
+
+```text
+/ios backup "D:\Meine Backups\iPhone"
+```
+
+Wähle den einzelnen Backup-Ordner mit `Info.plist` und `Manifest.plist`.
+Die Prüfung funktioniert ohne USB-Extra. Aus `Status.plist` kommen, sofern vorhanden,
+Datum und Abschlussstatus. Ein abgeschlossener Snapshot belegt keine Integrität.
+Verschlüsselte Inhalte bleiben verschlüsselt. Bewahre Backups außerhalb des
+Projektordners auf, damit sie nicht in den Projektindex geraten.
+
+**Datenschutz.** Die Kurzprüfung beschränkt sich auf Metadaten. Seriennummer,
+UDID, Gerätename, Dateipfad, Nachrichten und Fotos gehören nicht zum Modellbericht.
+Esc vor der Freigabe verwirft die Modellanfrage. Die Auswertung nutzt lokales
+Ollama im einmaligen Lesemodus ohne Werkzeuge oder bisherigen Chatverlauf.
+Die Vorschau bleibt im Terminal sichtbar. Ein Kurzbefund ist kein Nachweis für
+oder gegen eine Kompromittierung.
+
+### Intelligence Studio unter Windows
+
+Setze in PowerShell vor dem Start den Pfad zur vertrauenswürdigen Installation.
+Prüfe die Herkunft der EXE und passe den Beispielpfad an.
+
+```powershell
+$env:DGKN_IOS_STUDIO = 'C:\Tools\DGKN-iOS-Forensik\DGKN-iOS-Forensik.exe'
+dgkn
+```
+
+Wähle `/ios` → **Studio öffnen** für die vollständige Fallbearbeitung.
+Das Studio wird separat installiert und verwendet seine eigenen Einstellungen.
 
 ## Auto lesen
 
@@ -1225,6 +1287,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/ios` · `/ios backup "Ordner"` | iOS-Metadaten lesen, Modell auswählen oder Studio starten |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
 | `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
 | `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
@@ -1320,6 +1383,7 @@ vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Ab
 
 Du musst dir keine Slash-Befehle merken. DGKN erkennt eindeutige Steuersätze im Chat und führt sie als Befehl aus:
 
+- „Starte iOS-Forensik“ oder „Lies mein iPhone aus“ → `/ios` mit Auswahl vor dem Lesen
 - „such nach skills für pdf“ → `/skills find pdf`
 - „mach den skill superpowers aus“ → `/skills off superpowers`, „schalt skill pdf an“ → `/skills on pdf`
 - „setz effort auf high“, „arbeite gründlicher“ → `/effort …`
@@ -1645,6 +1709,7 @@ Code in `dgkn_code/`:
 | `context_view.py` | Aufteilung und Kürzung des Modellkontexts |
 | `inspection.py` | Ansichten für Kontext (F3) und Ergebnis (F4) |
 | `report.py` | Aufgabenergebnis: Diffs, Befehle, Teststatus |
+| `ios.py` | USB-Metadaten, Apple-Backup und Start des iOS-Studios |
 | `intent.py` | Befehle in normaler Sprache |
 | `intro.py` | Matrix-Intro |
 | `banner.py` · `horse.png` · `theme.py` | Pferdeporträt, Logo, Farbsystem |

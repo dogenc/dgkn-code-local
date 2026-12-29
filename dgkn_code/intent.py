@@ -110,6 +110,13 @@ def match(text: str) -> Match | None:
         return None
     if len(t) > 160:            # lange Sätze sind fast immer echte Aufgaben
         return None
+    if re.fullmatch(
+        r"(?:(?:ich (?:will|möchte)|kannst du|bitte) )?(?:(?:starte|öffne|lies|prüfe|analysiere) )?"
+        r"(?:(?:meine?|das|die|eine?) )?(?:(?:ios|iphone|ipad)[ -]?(?:forensik|forensics)"
+        r"(?: (?:starten|öffnen|durchführen))?|(?:iphone|ipad|ios[ -]?gerät)"
+        r" (?:auslesen|aus|forensisch (?:untersuchen|prüfen|analysieren))|forensik (?:für|auf) (?:mein )?(?:iphone|ipad|ios)(?: starten)?)"
+        r"(?: (?:ohne (?:ki|modell)|mit (?:ki|agenten)))?(?: bitte)?[.!?]*", " ".join(t.split()), re.I):
+        return Match("/ios", "iOS-Forensik auswählen")
     direct = connection(t)
     if direct:
         return direct
