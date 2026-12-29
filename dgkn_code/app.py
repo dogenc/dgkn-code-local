@@ -85,7 +85,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
         ("/ios", "[backup ORDNER | compare]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
-        ("/obd", "[report | compare | ports | live]", "Motorwerte und Messberichte ohne KI"),
+        ("/obd", "[report | check | compare | ports | live]", "Motorwerte und Messberichte ohne KI"),
         ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
         ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
         ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
@@ -2541,6 +2541,7 @@ class DGKNApp(App):
                     if key in active.catalog:
                         choices.append((key, label))
             choices.extend([("report", "CSV · Messbericht ohne KI"),
+                            ("check", "CSV · eigene Grenzwerte prüfen"),
                             ("compare", "CSV · zwei Aufzeichnungen vergleichen"),
                             ("ports", "Mögliche Empfänger anzeigen · kein Port wird geöffnet"),
                             ("live", "Passiven Empfänger auswählen")])
@@ -2550,7 +2551,16 @@ class DGKNApp(App):
                 "OBD · Motorwerte ohne KI · Esc bricht ab\n" + services.obd.SAFETY, choices))
         if not action:
             return
-        if action in ("report", "compare"):
+        if action in ("report", "check", "compare"):
+            options = {}
+            if action == "check":
+                units = " · ".join(f"{pid} {label} ({unit})" for pid, (label, unit, *_) in services.obd.METRICS.items())
+                limits = await self.push_screen_wait(ProfileInput(
+                    f"{units}\nEigene Bereiche · PID=Min:Max, z. B. 0C=750:950 05=:100"))
+                if not limits or not limits.strip():
+                    return
+                options["thresholds"] = limits.split()
+                services.obd.limits(options["thresholds"])
             names = []
             for side in ("AB" if action == "compare" else "A"):
                 name = await self.push_screen_wait(ProfileInput(f"Messung {side} · CSV relativ zum Projekt"))
@@ -2563,7 +2573,7 @@ class DGKNApp(App):
                 return
             if root != self.ws.cwd or not self.ws.trusted:
                 raise ValueError("Projekt geändert.")
-            result = await asyncio.to_thread(services.obd.reports, root, *names)
+            result = await asyncio.to_thread(services.obd.reports, root, *names, **options)
             await self.info(services.obd.render_reports(result))
         elif action == "ports":
             await self.info(await asyncio.to_thread(services.obd.sources))
@@ -2579,7 +2589,7 @@ class DGKNApp(App):
         elif active and action in ("sources", "summary", "codes") and action in active.catalog:
             return action, True
         else:
-            raise ValueError("/obd · report, compare, ports oder live")
+            raise ValueError("/obd · report, check, compare, ports oder live")
 
     @work(exclusive=True, group="agent")
     async def connection(self, argument, call=False, write=False, command="/connect"):

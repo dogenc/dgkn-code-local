@@ -1,6 +1,7 @@
 """Receive-only engine telemetry. No request encoder or vehicle transmit API."""
 from __future__ import annotations
 
+from array import array
 import csv
 from datetime import datetime
 import io
@@ -146,14 +147,14 @@ def recording(path):
         yield pid, value
 
 
-def timed_recording(path):
+def timed_recording(path, quality=None):
     try:
-        yield from parse_csv(path)
+        yield from parse_csv(path, quality)
     except (csv.Error, UnicodeError):
         raise ValueError("Keine gültige UTF-8-Messdatei.") from None
 
 
-def parse_csv(path):
+def parse_csv(path, quality):
     with path.open("rb") as f:
         data = f.read(24_000_001)
     if len(data) > 24_000_000:
@@ -166,7 +167,15 @@ def parse_csv(path):
     for i, row in enumerate(reader):
         if i >= 500000:
             raise ValueError("Zu viele Messungen.")
-        if len(row) != 5 or row[4].upper() != "7E8" or row[1] not in METRICS:
+        if quality is not None:
+            quality["rows"] += 1
+        if len(row) != 5:
+            if quality is not None:
+                quality["invalid"] += 1
+            continue
+        if row[4].upper() != "7E8" or row[1] not in METRICS:
+            if quality is not None:
+                quality["excluded"] += 1
             continue
         stamp, pid, raw, unit, _ = row
         _, expected, width, scale, offset = METRICS[pid]
@@ -174,9 +183,17 @@ def parse_csv(path):
             when = datetime.fromisoformat(re.sub(r"(\.\d{6})\d", r"\1", stamp).replace("Z", "+00:00"))
             value = float(raw)
         except ValueError:
+            if quality is not None:
+                quality["invalid"] += 1
             continue
-        if (unit != expected or when.tzinfo is None or when < last.get(pid, when)
+        if (unit != expected or when.tzinfo is None
                 or not math.isfinite(value) or not offset <= value <= offset + scale * (256**width - 1)):
+            if quality is not None:
+                quality["invalid"] += 1
+            continue
+        if when < last.get(pid, when):
+            if quality is not None:
+                quality["backwards"] += 1
             continue
         last[pid] = when
         yield when, pid, value
@@ -219,38 +236,108 @@ def read(root, target, action, args):
     return "\n".join(lines)
 
 
-def report(root, name):
-    """Streaming channel statistics. Never retain identifiers or raw CSV fields."""
+def limits(entries):
+    """User-supplied comparison ranges in the native unit of each PID."""
+    ranges = {}
+    for entry in entries:
+        pid, _, bounds = entry.upper().partition("=")
+        low, colon, high = bounds.partition(":")
+        if pid not in METRICS or pid in ranges or not colon or not (low or high):
+            raise ValueError("Je PID ein Bereich, z. B. 0C=750:950 oder 05=:100")
+        _, unit, width, scale, offset = METRICS[pid]
+        maximum = offset + scale * (256**width - 1)
+        try:
+            lo = float(low) if low else offset
+            hi = float(high) if high else maximum
+        except ValueError:
+            raise ValueError("Grenzen als Zahlen mit Dezimalpunkt angeben.") from None
+        if not offset <= lo <= hi <= maximum:
+            raise ValueError(f"{pid}: Bereich muss zwischen {offset} und {maximum:g} {unit} liegen.")
+        ranges[pid] = (lo, hi)
+    return ranges
+
+
+def buckets(points, duration):
+    """Preserve both extrema in each time bin. Never interpolate gaps."""
+    count = min(40, len(points) // 2) if duration else 1
+    bins = [None] * count
+    for i in range(0, len(points), 2):
+        elapsed, value = points[i], points[i+1]
+        k = min(count - 1, int(elapsed / duration * count)) if duration else 0
+        pair = bins[k]
+        bins[k] = [value, value] if pair is None else [min(pair[0], value), max(pair[1], value)]
+    return bins
+
+
+def report(root, name, ranges, quality):
     channels = {}
-    for when, pid, value in timed_recording(csv_file(root, name)):
-        label, unit = METRICS[pid][:2]
-        row = channels.setdefault(pid, dict(label=label, unit=unit, count=0, start=when,
-                                            first=value, minimum=value, maximum=value, mean=0.0))
+    points = {}
+    for when, pid, value in timed_recording(csv_file(root, name), quality):
+        if pid not in channels:
+            label, unit = METRICS[pid][:2]
+            points[pid] = array("d")
+            channels[pid] = dict(label=label, unit=unit, count=0, start=when, first=value,
+                                 minimum=value, maximum=value, mean=0.0, seconds=0.0,
+                                 max_gap=None, duplicate_times=0)
+            if pid in ranges:
+                lo, hi = ranges[pid]
+                channels[pid]["check"] = dict(low=lo, high=hi, below=0, above=0, first_hit=None)
+        row = channels[pid]
+        elapsed = (when - row["start"]).total_seconds()
+        points[pid].extend((elapsed, value))
+        if row["count"]:
+            gap = elapsed - row["seconds"]
+            row["max_gap"] = max(row["max_gap"] or 0, gap)
+            row["duplicate_times"] += int(gap == 0)
         row["count"] += 1
         row["mean"] += (value - row["mean"]) / row["count"]
         row["minimum"] = min(row["minimum"], value)
         row["maximum"] = max(row["maximum"], value)
         row["last"] = value
-        row["seconds"] = (when - row["start"]).total_seconds()
+        row["seconds"] = elapsed
+        if "check" in row:
+            check = row["check"]
+            if not check["low"] <= value <= check["high"]:
+                check["below" if value < check["low"] else "above"] += 1
+                if check["first_hit"] is None:
+                    check["first_hit"] = dict(seconds=elapsed, value=value)
     if not channels:
         raise ValueError("Keine gültigen Motorwerte aus 7E8 in der CSV.")
-    for row in channels.values():
+    for pid, row in channels.items():
         del row["start"]
         row["hz"] = (row["count"] - 1) / row["seconds"] if row["seconds"] else None
+        row["bins"] = buckets(points[pid], row["seconds"])
+    quality["missing_pids"] = sorted(ranges.keys() - channels.keys())
     return channels
 
 
-def reports(root, *names):
+def reports(root, *names, thresholds=()):
     if len(names) not in (1, 2):
         raise ValueError("Eine oder zwei Messdateien angeben.")
-    a = report(root, names[0])
-    result = {"ecu": "7E8", "A": a}
-    if len(names) == 2:
-        b = report(root, names[1])
-        result["B"] = b
+    ranges = limits(thresholds)
+    result = {"ecu": "7E8", "quality": {}}
+    for side, name in zip("AB", names):
+        quality = dict(rows=0, excluded=0, invalid=0, backwards=0)
+        result[side] = report(root, name, ranges, quality)
+        result["quality"][side] = quality
+    if "B" in result:
+        a, b = result["A"], result["B"]
         result["mean_delta"] = {pid: b[pid]["mean"] - a[pid]["mean"]
                                 for pid in sorted(a.keys() & b.keys())}
     return result
+
+
+def chart(result, pid, row):
+    peers = [result[s][pid] for s in ("A", "B") if pid in result.get(s, {})]
+    low = min(r["minimum"] for r in peers)
+    high = max(r["maximum"] for r in peers)
+    def line(index):
+        return "".join("·" if pair is None else "▄" if high == low else
+                       "▁▂▃▄▅▆▇█"[round((pair[index]-low)/(high-low)*7)] for pair in row["bins"])
+    top, bottom = line(1), line(0)
+    scale = f"{low:g}…{high:g} {row['unit']}"
+    return ([f"  {top}  {scale}"] if top == bottom else
+            [f"  {top}  Max · {scale}", f"  {bottom}  Min"])
 
 
 def render_reports(result):
@@ -258,13 +345,25 @@ def render_reports(result):
     for side in ("A", "B"):
         if side not in result:
             continue
-        lines.append(f"Messung {side}")
+        q = result["quality"][side]
+        lines.append(f"Messung {side} · {q['rows']} Zeilen · {q['excluded']} außerhalb der Auswahl · "
+                     f"{q['invalid']} ungültig · {q['backwards']} rückläufig")
+        if q["missing_pids"]:
+            lines.append("Nicht prüfbar · keine Werte für " + ", ".join(q["missing_pids"]))
         for pid, row in sorted(result[side].items()):
             rate = "–" if row["hz"] is None else f"{row['hz']:.3f} Hz"
             lines.append(f"{pid} {row['label']} · Ø {row['mean']:.3f} {row['unit']} · "
                          f"Min {row['minimum']:.3f} · Max {row['maximum']:.3f} · "
                          f"Start {row['first']:.3f} · Ende {row['last']:.3f} · "
                          f"n={row['count']} · {row['seconds']:.3f} s · {rate}")
+            lines.extend(chart(result, pid, row))
+            if row["max_gap"] is not None:
+                lines.append(f"  Größter Abstand {row['max_gap']:.3f} s · gleiche Zeit {row['duplicate_times']}×")
+            if "check" in row:
+                check = row["check"]
+                lines.append("  Eigener Bereich {low:g}…{high:g} · darunter {below} · darüber {above}".format(**check))
+                if check["first_hit"]:
+                    lines.append("  Erste Abweichung bei +{seconds:.3f} s · {value:g} ".format(**check["first_hit"]) + row["unit"])
     if "B" in result:
         lines.append("Mittelwert B minus A · nur gemeinsame Kanäle")
         if not result["mean_delta"]:

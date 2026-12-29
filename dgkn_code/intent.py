@@ -176,7 +176,9 @@ def connection(text):
         return Match(f"/adb {op} {m[2]}", "ADB über das lokale Netz")
     if re.fullmatch(r"(?:(?:starte|öffne) )?(?:den )?obd(?:[ -]commander)?(?: starten| öffnen)?", t, re.I):
         return Match("/obd", "passive Motorwerte und lokale Messberichte")
-    if re.fullmatch(r"obd[ -](?:bericht|messbericht)(?: erstellen)?", t, re.I):
+    if re.fullmatch(r"obd[ -](?:grenzwerte|messbereiche) prüfen", t, re.I):
+        return Match("/obd check", "Eigene Messbereiche für CSV prüfen")
+    if re.fullmatch(r"obd[ -](?:bericht|messbericht|messkurven)(?: anzeigen)?(?: erstellen)?", t, re.I):
         return Match("/obd report", "CSV lokal auswerten")
     if re.fullmatch(r"(?:zwei )?obd[ -](?:aufzeichnungen|messungen) vergleichen", t, re.I):
         return Match("/obd compare", "zwei Motoraufzeichnungen vergleichen")

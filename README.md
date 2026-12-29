@@ -127,6 +127,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [iOS-Forensik](#ios-forensik)
 - [Auto lesen](#auto-lesen)
   - [OBD-Menü und Messberichte](#obd-menü-und-messberichte)
+  - [Messkurven und eigene Grenzwerte](#messkurven-und-eigene-grenzwerte)
 - [Fernseher und Elektronik](#fernseher-und-elektronik)
 - [USB und ESP live erkennen](#usb-und-esp-live-erkennen)
 - [Was kann mein Modell?](#was-kann-mein-modell)
@@ -428,6 +429,7 @@ Dateiauswahl vor dem Lesen. Mit Esc brichst du ab.
 | Eingabe | Funktion |
 |---|---|
 | `/obd report` oder „OBD-Bericht erstellen“ | Messwerte einer Aufzeichnung auswerten |
+| `/obd check` oder „OBD-Grenzwerte prüfen“ | Eigene Messbereiche prüfen und erste Abweichung finden |
 | `/obd compare` oder „Zwei OBD-Messungen vergleichen“ | Zwei Projektdateien auswählen und gemeinsame Kanäle vergleichen |
 | `/obd ports` | Mögliche serielle Empfänger und SocketCAN-Schnittstellen anzeigen, ohne sie zu öffnen |
 | `/obd live` | Passiven Empfänger wählen und Freigabe prüfen |
@@ -453,6 +455,45 @@ Beim Vergleich enthält `mean_delta` die Differenz der Mittelwerte **B minus A**
 je gemeinsamer PID. Ein fehlender Kanal zählt nicht als Null. Vergleiche
 Aufnahmen unter ähnlichen Betriebsbedingungen. Geänderte Mittelwerte allein
 belegen weder einen Defekt noch eine erfolgreiche Reparatur.
+
+### Messkurven und eigene Grenzwerte
+
+Öffne **„OBD-Grenzwerte prüfen“** oder `/obd check`. Gib die gewünschten
+Bereiche ein, wähle anschließend die CSV und bestätige das Lesen. Im
+Messbericht und im Vergleich erscheinen die Kurven automatisch.
+
+Teste die [synthetische Drehzahlkurve](docs/examples/motor-trend.csv) im
+Repository direkt im Terminal:
+
+```sh
+dgkn --obd-report docs/examples/motor-trend.csv --obd-limit 0C=800:900
+```
+
+```text
+▂▃▃▃▃▄▄▃▃····▂▃▃▃█▃▂▂▁▁▂▂▃▃▃▃▃▂▂▂▂▂▂▃▂▂▂  Max · 780…960 rpm
+▂▃▃▃▃▄▄▃▃····▂▃▃▃▃▃▂▂▁▁▂▂▃▃▃▃▃▂▂▂▂▂▂▃▂▂▂  Min
+```
+
+Der erste Wert außerhalb des Beispielbereichs liegt **20,1 Sekunden** nach
+dem ersten gültigen Messpunkt des Kanals bei **960 U/min**. Vier Messpunkte
+liegen unter 800, einer über 900. Das sind einzelne Messpunkte, keine Zeitdauern.
+Die Grenzen gelten inklusive und sind frei gewählte Vergleichswerte ohne
+Aussage zur Fahrsicherheit oder zu Herstellervorgaben.
+
+- **Kurve** · Von links nach rechts siehst du bis zu 40 gleich lange Zeitfenster.
+  Ein Punkt steht für ein leeres Fenster. Bei sichtbaren Unterschieden zeigt die
+  obere Zeile die Maxima und die untere die Minima. Beim Vergleich teilen sich
+  A und B pro PID die Werteskala. Die Zeitachse umfasst jeweils die eigene Aufnahme.
+- **Datenqualität** · Der Bericht zählt ungültige Zeilen, fremde Quellen oder
+  Kanäle und rückläufige Zeiten getrennt. Er zeigt auch den größten Abstand
+  zwischen zwei Messpunkten und mehrfach vorkommende Zeitstempel je Kanal.
+- **Mehrere Bereiche** · Im Chat etwa `0C=800:900 05=:100 42=12:`.
+  In der Shell wiederholst du `--obd-limit` für jede PID. Eine leere Seite
+  verwendet die jeweilige Grenze des kodierbaren Bereichs. Dezimalpunkt verwenden.
+- **JSON** · `quality` enthält die Prüfzahlen und fehlende PIDs. Pro Kanal liefert
+  `bins` Min/Max-Paare oder `null` für leere Fenster. Bei vorgegebenem Bereich
+  enthält `check` die Zähler und `first_hit` den ersten abweichenden Wert mit
+  Sekunden seit Kanalbeginn. Ohne Abweichung ist `first_hit` gleich `null`.
 
 ### Ohne Fahrzeug ausprobieren
 
@@ -1367,7 +1408,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 | `/ios` · `/ios backup` · `/ios compare` | iOS-Metadaten prüfen, Backups inventarisieren und vergleichen |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
 | `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
-| `/obd` · `/obd report` · `/obd compare` | Passiven Empfang auswählen oder Aufzeichnungen lokal vergleichen |
+| `/obd` · `/obd report` · `/obd check` · `/obd compare` | Passiven Empfang auswählen oder Aufzeichnungen lokal vergleichen |
 | `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
 | `/ssh [BENUTZER@HOST:PORT]` | Interaktives SSH-Terminal öffnen, mit `exit` zurückkehren |
 | `/login` · `/vault` · `/connect models` · `/connect test` | Anmelden, Projektprofile verschlüsseln und lokale Modelle prüfen |

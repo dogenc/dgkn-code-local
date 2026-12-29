@@ -303,6 +303,8 @@ def main(argv=None):
     group.add_argument("--ios-backup", metavar="ORDNER", help="Lokales Apple-Backup inventarisieren")
     group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help="Apple-Backup-Indizes vergleichen")
     group.add_argument("--doctor", action="store_true", help="Ollama, Modelle und Hardware prüfen")
+    parser.add_argument("--obd-limit", action="append", default=[], metavar="PID=MIN:MAX",
+                        help="Eigener Messbereich für --obd-report oder --obd-compare, mehrfach möglich")
     parser.add_argument("--staged", action="store_true", help="Bei --review den Git-Index prüfen")
     parser.add_argument("-f", "--file", action="append", default=[], help="Projektdatei zu -p, --team oder --plan hinzufügen")
     parser.add_argument("--json", action="store_true", help="Maschinenlesbare Ausgabe")
@@ -314,12 +316,15 @@ def main(argv=None):
         parser.error("--staged benötigt --review oder --team")
     if a.file and (mode not in ("ask", "plan", "team") or len(a.file) > 12):
         parser.error("Bis zu zwölf --file mit -p, --team oder --plan angeben")
+    if a.obd_limit and a.obd_report is None and not a.obd_compare:
+        parser.error("--obd-limit benötigt --obd-report oder --obd-compare")
     if a.obd_report is not None or a.obd_compare:
         from . import obd
         if a.model:
             parser.error("OBD-Berichte laufen ohne Modell.")
         try:
-            result = obd.reports(Path(a.path).expanduser().resolve(), *(a.obd_compare or [a.obd_report]))
+            result = obd.reports(Path(a.path).expanduser().resolve(), *(a.obd_compare or [a.obd_report]),
+                                 thresholds=a.obd_limit)
         except (ValueError, OSError, RuntimeError) as exc:
             message = str(exc) if isinstance(exc, ValueError) else "Messdatei nicht lesbar."
             if a.json:
