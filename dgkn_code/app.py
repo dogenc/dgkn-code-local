@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
+from . import android, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -82,6 +82,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/wifi", "list|status|connect PROFIL", "Gespeichertes WLAN auswählen"),
         ("/bluetooth", "scan", "Bluetooth-LE-Geräte anzeigen"),
         ("/connect ble", "ADRESSE", "Bluetooth-LE-Sensor auswählen und prüfen"),
+        ("/android", "[forensic | ota]", "Android-Forensik ohne KI und OTA-Anleitung"),
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
         ("/ios", "[backup ORDNER | compare]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
@@ -1844,7 +1845,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
+        if (m.command if m else text).split()[0].lower() not in ("/android", "/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2596,6 +2597,23 @@ class DGKNApp(App):
         self._set_busy(True, "Konnektor")
         try:
             root = self.ws.cwd
+            if command == "/android":
+                if argument not in ("", "ota", "forensic"):
+                    raise ValueError("/android · forensic oder ota")
+                if argument == "ota":
+                    return await self.info(android.GUIDE)
+                choices = [("forensic", "Lokale Metadaten und Anzahl sichtbarer Drittanbieterpakete lesen")]
+                if not argument:
+                    choices.append(("ota", "Anleitung für OTA-Prüfung und Update anzeigen"))
+                action = await self.push_screen_wait(CommandPicker(
+                    "Android · genau ein eigenes, autorisiertes Gerät · ohne KI\n"
+                    "Enter bestätigt die Auswahl. Esc bricht ab.", choices))
+                if action == "ota":
+                    return await self.info(android.GUIDE)
+                if action == "forensic" and root == self.ws.cwd and self.ws.trusted:
+                    report = await asyncio.to_thread(android.inspect, root)
+                    await self.info("Android · lokale Momentaufnahme, kein Integritätsnachweis\n" + terminal.render(report))
+                return
             if command == "/obd":
                 choice = await self.obd_menu(root, argument.lower())
                 if not choice:
@@ -2815,10 +2833,10 @@ class DGKNApp(App):
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
             arg = line[len(cmd):].strip()
             self.agent_worker = self.launch_agents(arg) if cmd == "/agents" else self.knowledge_command(cmd, arg)
-        elif cmd in ("/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE, "/brief", "/github", "/gitlab"):
+        elif cmd in ("/android", "/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE, "/brief", "/github", "/gitlab"):
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
-            if cmd in ("/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE):
+            if cmd in ("/android", "/obd", "/connect", "/call", "/vault", "/login", "/ssh", *wireless.USAGE):
                 self.agent_worker = self.connection(line[len(cmd):].strip(), call=cmd == "/call", command=cmd)
             elif cmd == "/github" and args and args[0] in publish.ACTIONS:
                 self.agent_worker = self.connection(" ".join(args), write=True)

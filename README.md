@@ -65,6 +65,7 @@
   <a href="#fernseher-und-elektronik"><img src="docs/readme/tv.svg?v=b46250ac0b8b" height="24" alt="TV"></a>
   <a href="#fernseher-und-elektronik"><img src="docs/readme/home-assistant.svg?v=748124dd462d" height="24" alt="Home Assistant"></a>
   <a href="#fernseher-und-elektronik"><img src="docs/readme/sensoren.svg?v=1fd6c2548796" height="24" alt="Sensoren"></a>
+  <a href="#android-update-per-adb-sideload"><img src="docs/readme/ota.svg?v=0a43b75eb018" height="24" alt="OTA"></a>
   <a href="#ios-forensik"><img src="docs/readme/ios.svg?v=0efe9b13581c" height="24" alt="iOS"></a>
   <a href="#ios-forensik"><img src="docs/readme/forensik.svg?v=0841f185af7e" height="24" alt="Forensik"></a>
   <a href="#auto-lesen"><img src="docs/readme/auto.svg?v=1175334cebf7" height="24" alt="Auto"></a>
@@ -124,6 +125,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
 - [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
+- [Android-Forensik und OTA](#android-forensik-und-ota)
 - [iOS-Forensik](#ios-forensik)
 - [Auto lesen](#auto-lesen)
   - [OBD-Menü und Messberichte](#obd-menü-und-messberichte)
@@ -160,6 +162,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
+- **[Android-Forensik und OTA](#android-forensik-und-ota)** – Systemstatus ohne KI prüfen und passende Herstellerupdates über die Original-Recovery einspielen.
 - **[iOS-Forensik](#ios-forensik)** – iPhone und iPad auslesen, Backup-Indizes vergleichen und SHA-256-Prüfsummen ohne Modell berechnen. Auf Wunsch den Kurzbefund von lokalen Modellen erklären lassen.
 - **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
 - **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
@@ -308,6 +311,63 @@ ausgelassen. Gerätekennungen und Profile können im Terminal sichtbar sein.
 Bei ausgewähltem BLE- oder ADB-Ziel kann das Modell nur die angebotenen
 Konnektoraktionen nach Freigabe verwenden. Im OBD-Modus sind die separaten
 Funkbefehle gesperrt. Die Fahrzeugdiagnose bleibt passiv.
+
+## Android-Forensik und OTA
+
+### Android-Forensik ohne KI
+
+Schreibe **„Starte Android Forensik“** oder wähle `/android` im Chat.
+Nach Bestätigung liest DGKN die Systeminformationen von genau einem
+[autorisierten ADB-Gerät](#android-per-usb-oder-wlan). Die kostenlosen
+Android SDK Platform-Tools genügen. Für die direkte Abfrage in der Shell
+brauchst du weder ein Modell noch ein Projekt. Der Befehl startet sofort.
+
+```sh
+dgkn --android-forensics
+dgkn --android-forensics --json
+```
+
+Der lokale Kurzbericht enthält Modell, Gerätecode, Android-Version, API-Level,
+Build, Sicherheitspatch, Verified Boot, Bootloader-Status, Verschlüsselung,
+SELinux und die Anzahl sichtbarer Drittanbieterpakete. Unbekannte Werte
+erscheinen als Strich oder `null`. ADB liest die Paketliste zum Zählen.
+Der Bericht enthält weder Paketnamen noch Seriennummer. DGKN schreibt keinen
+automatischen Bericht auf die Festplatte und sendet nichts an ein Modell.
+
+Die Abfrage verwendet feste Lesebefehle ohne Root. Sie erfasst keine Nachrichten,
+Fotos oder App-Inhalte. Die Angaben stammen vom laufenden System und sind
+kein unabhängiger Integritätsnachweis. Schon das Aktivieren und Autorisieren von
+ADB kann den Gerätezustand verändern. Für Beweissicherung keine Updates starten.
+
+### Android-Update per ADB Sideload
+
+**„Android flashen“** oder `/android ota` zeigt im Chat nur die Anleitung.
+DGKN unterstützt offizielle A/B-OTA-ZIPs für Geräte mit gesperrtem Bootloader,
+grünem Verified Boot und passender Original-Recovery. Das ist ein eigener
+Terminalablauf über `adb sideload`. Googles webbasiertes Android Flash Tool,
+Fastboot-Partitionsimages, Entsperren, Root und Wipe sind nicht eingebunden.
+
+**Vorbereitung.** Sichere deine Daten und lade den Akku. Ein fehlerhaftes Update
+kann zu Datenverlust oder Startproblemen führen. Nutze das für dein Gerät
+bestimmte Update und die separat veröffentlichte SHA-256-Prüfsumme des Herstellers.
+Verbinde genau ein eigenes, normal gestartetes Gerät per USB und autorisiere ADB.
+Ersetze in den Beispielen den Dateinamen und `HERSTELLER_SHA256` durch den
+64-stelligen Hexwert. Für die temporäre Kopie ist Platz für eine weitere ZIP nötig.
+
+1. **Nur prüfen** mit `dgkn --android-ota "update.zip" HERSTELLER_SHA256`.
+   Optional ist `--json` möglich. Geprüft werden Prüfsumme, Paketstruktur,
+   Gerätecode, gegebenenfalls Ausgangsbuild, neuerer Build-Zeitstempel sowie
+   der Sicherheitspatchstand. Fehlende Pflichtangaben führen zum Abbruch.
+2. **Update starten** mit `dgkn --android-flash "update.zip" HERSTELLER_SHA256`.
+   Die Vorprüfung läuft erneut. Erst nach der Aufforderung am Gerät manuell die
+   Original-Recovery starten und **Apply update from ADB** wählen.
+3. **Bestätigen** durch Eingabe der angezeigten Phrase im interaktiven Terminal.
+   DGKN prüft die Kopie erneut und gleicht die USB-Seriennummer ab. Wenn die
+   Recovery eine andere Kennung liefert, bricht DGKN vor der Übertragung ab.
+4. **Am Gerät prüfen**, ob die Recovery Signatur und Installation akzeptiert hat.
+   Die SHA-256-Prüfung ersetzt die Signaturprüfung nicht. Während des Updates
+   Kabel angeschlossen lassen. Bei einer Fehlermeldung zuerst den Status in
+   der Recovery prüfen. DGKN unternimmt keinen automatischen zweiten Versuch.
 
 ## iOS-Forensik
 
@@ -1405,6 +1465,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
+| `/android` · `/android forensic` · `/android ota` | Android-Kurzbericht und OTA-Anleitung |
 | `/ios` · `/ios backup` · `/ios compare` | iOS-Metadaten prüfen, Backups inventarisieren und vergleichen |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
 | `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
@@ -1829,6 +1890,7 @@ Code in `dgkn_code/`:
 | `context_view.py` | Aufteilung und Kürzung des Modellkontexts |
 | `inspection.py` | Ansichten für Kontext (F3) und Ergebnis (F4) |
 | `report.py` | Aufgabenergebnis: Diffs, Befehle, Teststatus |
+| `android.py` | Android-Metadaten und interaktives A/B-OTA-Update |
 | `ios.py` · `ios_inventory.py` | USB, Backup-Inventar, Prüfsummen, Vergleich und optionaler Studio-Start |
 | `intent.py` | Befehle in normaler Sprache |
 | `intro.py` | Matrix-Intro |

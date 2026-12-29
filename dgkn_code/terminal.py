@@ -299,6 +299,9 @@ def main(argv=None):
     group.add_argument("--login", choices=["github", "gitlab"], help="Anmeldung über die offizielle Anbieter-CLI")
     group.add_argument("--obd-report", metavar="CSV", help="Motorwerte aus Projekt-CSV ohne Modell auswerten")
     group.add_argument("--obd-compare", nargs=2, metavar=("A", "B"), help="Zwei Motoraufzeichnungen vergleichen")
+    group.add_argument("--android-forensics", action="store_true", help="Android-Metadaten über autorisiertes ADB")
+    group.add_argument("--android-ota", nargs=2, metavar=("ZIP", "SHA256"), help="Android-OTA nur vorprüfen")
+    group.add_argument("--android-flash", nargs=2, metavar=("ZIP", "SHA256"), help="Interaktives OTA-Sideload")
     group.add_argument("--ios-usb", action="store_true", help="iPhone oder iPad ohne Modell prüfen")
     group.add_argument("--ios-backup", metavar="ORDNER", help="Lokales Apple-Backup inventarisieren")
     group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help="Apple-Backup-Indizes vergleichen")
@@ -333,6 +336,24 @@ def main(argv=None):
                 print(message, file=sys.stderr)
             raise SystemExit(1)
         print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else obd.render_reports(result))
+        return
+    if a.android_forensics or a.android_ota or a.android_flash:
+        from . import android
+        if a.model or a.path != "." or (a.android_flash and a.json):
+            parser.error("Android direkt ohne Projekt oder Modell starten. Flashen ist nur interaktiv möglich.")
+        try:
+            if a.android_forensics:
+                result = android.inspect(Path.cwd())
+            else:
+                result = android.ota(Path.cwd(), *(a.android_ota or a.android_flash), flash=bool(a.android_flash))
+        except (ValueError, OSError, RuntimeError, EOFError) as exc:
+            message = str(exc) if isinstance(exc, ValueError) else "Android-Vorgang unterbrochen. Gerät prüfen."
+            if a.json:
+                print(json.dumps({"ok": False, "error": message}))
+            else:
+                print(message, file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else render(result))
         return
     if a.ios_usb or a.ios_backup is not None or a.ios_compare:
         from . import ios, ios_inventory

@@ -168,6 +168,10 @@ def connection(text):
     m = re.fullmatch(r"verbinde (?:mich )?(?:mit )?(?:bluetooth|ble) ([a-f0-9:]{17})", t, re.I)
     if m:
         return Match("/connect ble " + m[1], "Bluetooth LE prüfen")
+    if re.fullmatch(r"(?:(?:starte|öffne) )?(?:die )?android[ -]?(?:forensik|forensics?)(?: starten)?", t, re.I):
+        return Match("/android forensic", "Android lokal prüfen · Freigabe vor Gerätezugriff")
+    if re.fullmatch(r"(?:(?:starte|öffne) )?android[ -](?:flash[ -]?tool|flashen|ota)(?: starten)?", t, re.I):
+        return Match("/android ota", "Nur die Anleitung für das Android-Update anzeigen")
     if re.fullmatch(r"adb(?:-geräte)? anzeigen", t, re.I):
         return Match("/adb list", "ADB-Transporte prüfen")
     m = re.fullmatch(r"(verbinde|kopple|koppel|trenne) (?:mich )?(?:per )?adb (?:mit )?([0-9.]+:[0-9]+)", t, re.I)
