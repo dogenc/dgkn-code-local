@@ -297,6 +297,9 @@ def main(argv=None):
     group.add_argument("--review", action="store_true", help="Lokalen Git-Diff prüfen")
     group.add_argument("--commit-message", action="store_true", help="Commit-Text aus vorgemerkten Änderungen")
     group.add_argument("--login", choices=["github", "gitlab"], help="Anmeldung über die offizielle Anbieter-CLI")
+    group.add_argument("--ios-usb", action="store_true", help="iPhone oder iPad ohne Modell prüfen")
+    group.add_argument("--ios-backup", metavar="ORDNER", help="Lokales Apple-Backup inventarisieren")
+    group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help="Apple-Backup-Indizes vergleichen")
     group.add_argument("--doctor", action="store_true", help="Ollama, Modelle und Hardware prüfen")
     parser.add_argument("--staged", action="store_true", help="Bei --review den Git-Index prüfen")
     parser.add_argument("-f", "--file", action="append", default=[], help="Projektdatei zu -p, --team oder --plan hinzufügen")
@@ -309,6 +312,28 @@ def main(argv=None):
         parser.error("--staged benötigt --review oder --team")
     if a.file and (mode not in ("ask", "plan", "team") or len(a.file) > 12):
         parser.error("Bis zu zwölf --file mit -p, --team oder --plan angeben")
+    if a.ios_usb or a.ios_backup is not None or a.ios_compare:
+        from . import ios, ios_inventory
+        if a.model or a.path != ".":
+            parser.error("iOS-Direktbefehle benötigen weder Modell noch Projektordner.")
+        try:
+            if a.ios_usb:
+                async def read_usb():
+                    return await asyncio.wait_for(ios.usb(), 25)
+                result = {"metadata": asyncio.run(read_usb())}
+                output = result["metadata"]
+            else:
+                result = ios_inventory.inspect(*(a.ios_compare or [a.ios_backup]))
+                output = ios_inventory.render(result)
+        except (ValueError, asyncio.TimeoutError) as exc:
+            message = str(exc) or "Zeitlimit für USB erreicht."
+            if a.json:
+                print(json.dumps({"ok": False, "error": message}))
+            else:
+                print(message, file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False) if a.json else output)
+        return
     root = Path(a.path).expanduser().resolve()
     if a.login:
         from . import connectors

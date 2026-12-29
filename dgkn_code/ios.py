@@ -36,6 +36,10 @@ def summary(values):
 
 
 def backup(folder):
+    return backup_metadata(folder)[0]
+
+
+def backup_metadata(folder):
     def read(name, optional=False):
         path = folder / name
         if optional and not path.exists():
@@ -64,8 +68,9 @@ def backup(folder):
         if isinstance(date, datetime):
             result += "\nBackup-Datum: " + date.date().isoformat()
         state = status.get("SnapshotState")
-        return result + "\nSnapshot: " + ("abgeschlossen" if state == "finished" else
+        result += "\nSnapshot: " + ("abgeschlossen" if state == "finished" else
                                           "möglicherweise unvollständig" if state else "unbekannt")
+        return result, values["IsEncrypted"]
     except Exception:
         raise ValueError("Backup nicht lesbar. Ordner mit Info.plist und Manifest.plist wählen "
                          "(max. 8 MiB je Plist, keine Dateilinks).") from None
@@ -93,11 +98,20 @@ async def usb():
                 values["IsEncrypted"] = await device.get_value(domain="com.apple.mobile.backup", key="WillEncrypt")
             except Exception:
                 pass  # Some devices do not expose this optional setting.
+            storage = ""
+            try:
+                total, free = [await device.get_value(domain="com.apple.disk_usage", key=key)
+                               for key in ("TotalDataCapacity", "AmountDataAvailable")]
+                if type(total) is int and type(free) is int and 0 <= free <= total < 2**60:
+                    storage = f"\nDatenbereich: {(total-free)/2**30:.1f} GiB belegt · {free/2**30:.1f} GiB frei"
+            except Exception:
+                pass  # Optional storage telemetry.
+
         finally:
             await device.close()
     except Exception:
         raise ValueError("Kein Zugriff. Gerät entsperren und diesem Computer manuell vertrauen.") from None
-    return "USB · Einstellung für das nächste Backup\n" + summary(values)
+    return "USB · Einstellung für das nächste Backup\n" + summary(values) + storage
 
 
 def studio_path():

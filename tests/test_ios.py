@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from dgkn_code import config, intent, ios, routing, skills, terminal
-from dgkn_code.app import DGKNApp, IOSPicker, ModelPicker
+from dgkn_code import config, intent, ios, ios_inventory, routing, skills, terminal
+from dgkn_code.app import DGKNApp, IOSPicker, ModelPicker, ProfileInput
 
 
 @pytest.mark.parametrize("text", ["iOS Forensik", "Ich möchte iOS-Forensik starten",
@@ -34,19 +34,19 @@ def test_backup(tmp_path):
 
 def test_usb(monkeypatch):
     device = SimpleNamespace(paired=True, close=AsyncMock(), get_value=AsyncMock(
-        side_effect=["iPad8,1", "17.1", "21B74", False]))
+        side_effect=["iPad8,1", "17.1", "21B74", False, 8*2**30, 2*2**30]))
     connect = AsyncMock(return_value=device)
     devices = [SimpleNamespace(is_usb=False, serial="wifi"), SimpleNamespace(is_usb=True, serial="SECRET")]
     monkeypatch.setitem(sys.modules, "pymobiledevice3.usbmux", SimpleNamespace(list_devices=AsyncMock(return_value=devices)))
     monkeypatch.setitem(sys.modules, "pymobiledevice3.lockdown", SimpleNamespace(create_using_usbmux=connect))
     result = asyncio.run(ios.usb())
-    assert "iPad8,1" in result and "SECRET" not in result
+    assert "6.0 GiB belegt" in result and "iPad8,1" in result and "SECRET" not in result
     connect.assert_awaited_once_with(serial="SECRET", connection_type="USB", autopair=False)
     device.close.assert_awaited_once()
     device.paired = False
     with pytest.raises(ValueError, match="vertrauen"):
         asyncio.run(ios.usb())
-    assert device.close.await_count == 2 and device.get_value.await_count == 4
+    assert device.close.await_count == 2 and device.get_value.await_count == 6
     devices.append(devices[-1])
     with pytest.raises(ValueError, match="Genau ein"):
         asyncio.run(ios.usb())
@@ -104,4 +104,22 @@ def test_ios_chat(tmp_path, monkeypatch):
             await app.agent_worker.wait()
             assert run.await_count == 3
             assert all(c.kwargs == {"stdin": "Testbefund"} for c in run.await_args_list)
+            scans = []
+            def compare(*folders):
+                scans.append(folders)
+                return {"A": {"metadata": "Test", "inventory": None, "warning": "Test", "sha256": {}}}
+            monkeypatch.setattr(ios_inventory, "inspect", compare)
+            for key in ("escape", "enter"):
+                app.prompt.value = "Zwei iPhone-Backups vergleichen"
+                await pilot.press("enter")
+                for folder in ("Backup A", "Backup B"):
+                    assert isinstance(app.screen, ProfileInput)
+                    app.focused.value = folder
+                    await pilot.press("enter")
+                assert isinstance(app.screen, IOSPicker)
+                assert not scans
+                await pilot.press(key)
+                await app.agent_worker.wait()
+            assert scans == [(tmp_path / "Backup A", tmp_path / "Backup B")]
+            assert run.await_count == 3
     asyncio.run(scenario())

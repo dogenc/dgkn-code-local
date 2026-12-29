@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import config, connectors, drafts, estimate, hw, intent, ios, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
+from . import config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
 from .inspection import ContextScreen, ResultLine
@@ -84,7 +84,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/connect ble", "ADRESSE", "Bluetooth-LE-Sensor auswählen und prüfen"),
         ("/adb", "list|pair|connect|disconnect [IP:PORT]", "Android über WLAN koppeln oder verbinden"),
         ("/connect adb", "ID", "Autorisiertes USB- oder WLAN-Gerät auswählen"),
-        ("/ios", "[backup ORDNER]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
+        ("/ios", "[backup ORDNER | compare]", "iOS-Forensik · USB, Backup, Studio oder lokale Modelle"),
         ("/connect obd", "[QUELLE]", "Motorwerte passiv lesen oder DGKN-CSV auswerten"),
         ("/connect tv", "[ZIEL]", "Fernseher über Android TV oder Home Assistant"),
         ("/connect electronics", "[ZIEL]", "Freigegebene Sensoren, Licht und Schalter"),
@@ -2645,7 +2645,8 @@ class DGKNApp(App):
         self._set_busy(True, "iOS-Forensik")
         try:
             folder = None
-            if arg:
+            direct = arg.lower() in ("backup", "compare")
+            if arg and not direct:
                 action, _, path = arg.partition(" ")
                 if action.lower() != "backup" or not path.strip().strip('"'):
                     raise ValueError('/ios oder /ios backup "Ordner"')
@@ -2657,12 +2658,31 @@ class DGKNApp(App):
             choices = [("local", "DGKN iOS-Forensik · nur Metadaten lesen, ohne KI"),
                        ("model", "Ein lokales Modell · Kurzbefund nach Vorschau"),
                        ("team", "Drei lokale Agenten · Modelle einzeln wählen")]
+            choices.append(("backup", "Apple-Backup · Dateiinventar und SHA-256 ohne KI"))
+            if not folder:
+                choices.append(("compare", "Zwei Apple-Backups vergleichen · ohne KI"))
             if not folder and os.name == "nt":
                 choices.append(("studio", "DGKN iOS-Forensik Studio öffnen · Windows"))
-            mode = await self.push_screen_wait(IOSPicker(
-                f"{source}\nNur mit Berechtigung lesen. Enter startet die Auswahl · Esc bricht ab.", choices))
+            mode = arg.lower() if direct else await self.push_screen_wait(IOSPicker(
+                f"iOS-Forensik · {source} (erste drei Optionen)\nNur mit Berechtigung lesen. Enter startet die Auswahl · Esc bricht ab.", choices))
             if not mode:
                 return
+            if mode in ("backup", "compare"):
+                folders = [folder] if folder else []
+                for label in ("AB" if mode == "compare" else "" if folder else "A"):
+                    path = await self.push_screen_wait(ProfileInput(f"Apple-Backup {label} · Ordner mit Info.plist"))
+                    if not path or not path.strip().strip('"'):
+                        return
+                    try:
+                        folders.append(self.ws.cwd / Path(path.strip().strip('"')).expanduser())
+                    except RuntimeError:
+                        raise ValueError("Backup-Pfad konnte nicht aufgelöst werden.") from None
+                if not await self.push_screen_wait(IOSPicker(
+                        "Nur autorisierte Backups prüfen · ohne Modell\n" + "\n".join(map(str, folders)),
+                        [("read", "Inventar und Prüfsummen lokal lesen")])):
+                    return
+                result = await asyncio.to_thread(ios_inventory.inspect, *folders)
+                return await self.info(ios_inventory.render(result))
             if mode == "studio":
                 exe = ios.studio_path()
                 if await self.push_screen_wait(IOSPicker(f"Vertraute Anwendung starten?\n{exe}",

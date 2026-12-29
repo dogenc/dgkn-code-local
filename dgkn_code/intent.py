@@ -117,6 +117,11 @@ def match(text: str) -> Match | None:
         r" (?:auslesen|aus|forensisch (?:untersuchen|prüfen|analysieren))|forensik (?:für|auf) (?:mein )?(?:iphone|ipad|ios)(?: starten)?)"
         r"(?: (?:ohne (?:ki|modell)|mit (?:ki|agenten)))?(?: bitte)?[.!?]*", " ".join(t.split()), re.I):
         return Match("/ios", "iOS-Forensik auswählen")
+    backup = re.fullmatch(r"(?:(?:zwei|meine) )?(?:apple|ios|iphone|ipad)[ -]?backups? "
+                          r"(prüfen|analysieren|vergleichen)[.!?]*", t, re.I)
+    if backup:
+        action = "compare" if backup[1].lower() == "vergleichen" else "backup"
+        return Match("/ios " + action, "Apple-Backup lokal prüfen")
     direct = connection(t)
     if direct:
         return direct

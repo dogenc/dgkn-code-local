@@ -158,7 +158,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Highlights
 
-- **[iOS-Forensik](#ios-forensik)** – iPhone, iPad oder Apple-Backup ohne Modell prüfen. Auf Wunsch den Kurzbefund von lokalen Modellen erklären lassen.
+- **[iOS-Forensik](#ios-forensik)** – iPhone und iPad auslesen, Backup-Indizes vergleichen und SHA-256-Prüfsummen ohne Modell berechnen. Auf Wunsch den Kurzbefund von lokalen Modellen erklären lassen.
 - **[Agentenarbeit](#agentenarbeit-mit-drei-modellplätzen)** mit eigener Modellwahl pro Rolle.
 - **[Projektwissen](#lokales-projektwissen)** mit lokaler Codesuche und Fehlernotizen.
 - **[MCP und Konnektoren](#konnektoren-und-mcp)** direkt oder über lokale Modelle nutzen.
@@ -318,6 +318,8 @@ vertrauten Projekt ein. Bei deaktivierter Spracherkennung (`/nl aus`) funktionie
 | DGKN iOS-Forensik | Zeigt die Metadaten direkt im Terminal. Kein Modell erforderlich. |
 | Ein lokales Modell | Du wählst das Modell und bestätigst die angezeigten Werte vor der Anfrage. |
 | Drei lokale Agenten | Wähle je ein Modell für Befund, Prüfung und nächste Schritte. Dasselbe Modell ist mehrfach möglich. |
+| Dateiinventar | Zählt Dateien und Domains und berechnet Prüfsummen lokal. |
+| Zwei Backups vergleichen | Zeigt Unterschiede zwischen zwei Apple-Backup-Indizes ohne KI. |
 | Studio öffnen | Startet die installierte Windows-Anwendung nach Pfadbestätigung. Keine Übergabe von Chat, Backup oder Gerätewerten. |
 
 ### iPhone oder iPad per USB
@@ -330,7 +332,8 @@ prüfe unter Windows den Apple Mobile Device Service, unter Linux `usbmuxd`.
 `/ios` nutzt wie DGKN iOS-Forensik
 `pymobiledevice3` ohne automatisches Pairing. Die Vorschau zeigt Gerätetyp,
 Systemversion, Build und, soweit verfügbar, die Verschlüsselungseinstellung
-für das **nächste** Backup. Die CLI erstellt kein Backup und ändert keine Geräteeinstellungen.
+für das **nächste** Backup. Sofern das Gerät die Werte liefert, siehst du auch
+den belegten und freien Platz im Datenbereich. Die CLI erstellt kein Backup und ändert keine Geräteeinstellungen.
 
 ### Apple-Backup ohne Gerät prüfen
 
@@ -351,7 +354,44 @@ Ollama im einmaligen Lesemodus ohne Werkzeuge oder bisherigen Chatverlauf.
 Die Vorschau bleibt im Terminal sichtbar. Ein Kurzbefund ist kein Nachweis für
 oder gegen eine Kompromittierung.
 
-### Intelligence Studio unter Windows
+### Inventar und Vergleich direkt im Terminal
+
+Du brauchst dafür weder Studio noch Ollama. Gib im Chat **„Apple-Backup prüfen“**
+oder **„Zwei iPhone-Backups vergleichen“** ein. Mit `/ios backup` und `/ios compare`
+geht es auch ohne Spracherkennung. DGKN fragt nach den Ordnern und zeigt sie
+vor dem Lesen zur Bestätigung an. Bei `/ios backup "Ordner"` kannst du zwischen
+der Kurzprüfung, der optionalen Modellanalyse und dem Dateiinventar wählen.
+
+Für Skripte und die direkte Nutzung in PowerShell oder deiner Shell starten
+diese Befehle die Prüfung sofort. Die grafische Terminaloberfläche bleibt geschlossen.
+
+```powershell
+dgkn --ios-usb
+dgkn --ios-backup "D:\Backups\A"
+dgkn --ios-compare "D:\Backups\A" "D:\Backups\B" --json
+```
+
+- **Inventar** zählt die Dateieinträge in `Manifest.db`, deren Domains,
+  App-Domains und Einträge aus Kamera- und Mediendomains. DGKN öffnet keine
+  Nutzdateien und gibt weder App-Namen noch interne Dateipfade aus.
+- **Vergleich** zählt Datei-IDs, die nur in A, nur in B oder in beiden Indizes
+  vorkommen. Beispiel für das JSON-Feld `comparison`:
+  `{"only_a":2,"only_b":1,"common":3}`. Gleiche IDs bedeuten keine identischen
+  Inhalte. Unterschiede allein beweisen weder Löschungen noch Manipulationen.
+- **SHA-256** wird für die vorhandenen Steuerdateien `Info.plist`,
+  `Manifest.plist`, `Status.plist` und `Manifest.db` berechnet. Vergleiche
+  diese Werte mit einer vertrauenswürdigen Referenz. Sie decken keine
+  Nutzdateien ab. Inventar und Prüfsummen bleiben außerhalb des Modellkontexts.
+
+Nutze eine abgeschlossene, ruhende Kopie. Bei fehlendem, verschlüsseltem oder
+unlesbarem Index sowie bei vorhandenem WAL oder Journal liefert die Einzelprüfung
+`inventory: null` und eine Warnung. Der Vergleich benötigt zwei lesbare Indizes.
+Grenzen pro Sicherung sind 8 MiB je Plist, 2 GiB für die Datenbank, eine Million
+Dateieinträge, 50.000 Domains und rund 30 Sekunden für die SQL-Abfragen.
+Alle drei Direktbefehle unterstützen `--json`. Bei einem Abbruch gibt die CLI
+`ok: false` und Exitcode 1 zurück.
+
+### Optionales Intelligence Studio unter Windows
 
 Setze in PowerShell vor dem Start den Pfad zur vertrauenswürdigen Installation.
 Prüfe die Herkunft der EXE und passe den Beispielpfad an.
@@ -1287,7 +1327,7 @@ abgebrochen. Nur die Logdiagnose wählt bei knappem Kontext automatisch Auszüge
 |---|---|
 | Text | Aufgabe an den Agenten |
 | `!befehl` | Shell-Befehl direkt, Ausgabe landet im Kontext |
-| `/ios` · `/ios backup "Ordner"` | iOS-Metadaten lesen, Modell auswählen oder Studio starten |
+| `/ios` · `/ios backup` · `/ios compare` | iOS-Metadaten prüfen, Backups inventarisieren und vergleichen |
 | `/radios` · `/wifi` · `/bluetooth` · `/adb` | Funkadapter prüfen, WLAN wechseln, BLE suchen und Android koppeln |
 | `/connect ble` · `/connect adb` | Bluetooth-Sensor oder autorisiertes Android-Gerät auswählen |
 | `/connect obd` · `/connect tv` · `/connect electronics` | Motorwerte, Fernseher oder Elektronik auswählen |
@@ -1709,7 +1749,7 @@ Code in `dgkn_code/`:
 | `context_view.py` | Aufteilung und Kürzung des Modellkontexts |
 | `inspection.py` | Ansichten für Kontext (F3) und Ergebnis (F4) |
 | `report.py` | Aufgabenergebnis: Diffs, Befehle, Teststatus |
-| `ios.py` | USB-Metadaten, Apple-Backup und Start des iOS-Studios |
+| `ios.py` · `ios_inventory.py` | USB, Backup-Inventar, Prüfsummen, Vergleich und optionaler Studio-Start |
 | `intent.py` | Befehle in normaler Sprache |
 | `intro.py` | Matrix-Intro |
 | `banner.py` · `horse.png` · `theme.py` | Pferdeporträt, Logo, Farbsystem |
