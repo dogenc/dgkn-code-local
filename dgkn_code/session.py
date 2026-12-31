@@ -218,7 +218,39 @@ def delete(cwd: Path) -> bool:
     except (OSError, ValueError, RuntimeError):
         pass
     try:
+        handover_path(cwd).unlink(missing_ok=True)
         path_for(cwd).unlink()
         return True
     except OSError:
         return False
+
+
+def handover_path(cwd):
+    return SESSIONS_DIR / (_key(cwd) + ".handover.json")
+
+
+def handover(app):
+    """Preserve the previous goal even if compaction or the next request fails."""
+    root = app.ws.cwd
+    report = app.agent.report
+    summary = report.summary() if report else "Tests offen"
+    files = list(dict.fromkeys(c["path"] for c in report.changes))[:40] if report else []
+    data = {"format":"dgkn-handover/1", "saved":datetime.now().isoformat(timespec="seconds"),
+            "goal":app.last_goal, "model":app.cfg.get("model"), "files":files,
+            "verification":summary, "status":app.session_status,
+            "next":app.next_step or ("Diff und Testergebnis prüfen." if "Testlauf bestanden" in summary
+                                      else "Dateistand prüfen und ausstehende Tests klären.")}
+    SESSIONS_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
+    _atomic(handover_path(root), data)
+    return data
+
+
+def handover_text(root):
+    path = handover_path(root)
+    if not path.exists():
+        return "Noch keine Kontextübergabe."
+    if path.is_symlink() or path.stat().st_size > 65536:
+        raise ValueError("Ungültige Übergabedatei.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return (f"{data['saved']} · {data['model']} · {data['status']}\nZiel · {data['goal']}\n"
+            f"Dateien · {', '.join(data['files']) or '–'}\n{data['verification']}\nWeiter · {data['next']}")

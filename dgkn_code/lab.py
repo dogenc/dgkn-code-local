@@ -11,9 +11,15 @@ import httpx
 
 from . import (connectors, devices, dgknuse, drafts, intelligence, knowledge, missions, project,
                routing, security, services, ssh_client, terminal, workbench)
+from . import challenge, model_center, quality
 from .job_view import MissionScreen
 
-COMMANDS = [
+COMMANDS = model_center.COMMANDS + [
+    ("/challenge", "Modelle", "Lokale Modelle mit drei Python-Aufgaben in Docker vergleichen"),
+    ("/pipeline", "a.py b.py -- Ziel", "Python-Paket entwerfen, testen, korrigieren und prüfen"),
+    ("/preflight", "Datei", "Syntax, Abhängigkeiten und passende Tests ermitteln"),
+    ("/risk", "ID", "Entwurf auf API-Brüche und geänderte Tests prüfen"),
+    ("/gate", "ID [Befehl]", "Original und Entwurf in frischen Containern prüfen"),
     ("/dgknuse", "[Ziel]", "DGKNuse · Windows-Desktop schrittweise bedienen"),
     ("/mission", "", "Live-Übersicht mit Hardware, Jobs und Logs"),
     ("/autopilot", "Datei Ziel -- Test", "Bis zu drei Entwürfe im Container testen und prüfen"),
@@ -139,6 +145,8 @@ async def launch(app, cmd, arg):
         if not app.ws.trusted or app.ws.cwd != root or app.ws.link and app.ws.link.service == "obd":
             raise ValueError("Arbeitsbereich geändert.")
 
+    if any(row[0] == cmd for row in model_center.COMMANDS):
+        return await app.info(await model_center.dispatch(app, cmd, arg, consent))
     if cmd == "/dgknuse":
         return await dgknuse.run(app, arg)
     if cmd == "/mission":
@@ -147,6 +155,12 @@ async def launch(app, cmd, arg):
         return await app.info(workbench.journal(root))
     if cmd == "/parallel":
         return await app.job_command("/race", arg)
+    if cmd == "/preflight":
+        return await app.info(await asyncio.to_thread(quality.preflight, root, arg))
+    if cmd == "/risk":
+        draft = app.job_pool.proposal(arg, allow_bundle=True)
+        draft.verify(root)
+        return await app.info(quality.review(draft))
     if cmd == "/outline":
         return await app.info(intelligence.outline(root, arg))
     if cmd == "/teach":
@@ -169,6 +183,12 @@ async def launch(app, cmd, arg):
         return await app.info(status + "\n" + await asyncio.to_thread(devices.scan, app.ws, profiles=cfg.get("device_profiles")))
 
     async def action(job):
+        if cmd == "/challenge":
+            return await challenge.run(job, root, client, cfg, image, names)
+        if cmd == "/pipeline":
+            return await quality.pipeline(job, root, cfg, inputs, goal, image)
+        if cmd == "/gate":
+            return await quality.gate(job, root, draft, image, check)
         if cmd == "/restore":
             return await workbench.restore(job, root, arg)
         if cmd == "/watch-code":
@@ -205,7 +225,28 @@ async def launch(app, cmd, arg):
         else:
             raise ValueError("Unbekannte Mission.")
 
-    if cmd in ("/autopilot", "/overnight", "/sandbox", "/verify", "/reproduce", "/release", "/deps"):
+    if cmd == "/challenge":
+        names = list(dict.fromkeys(arg.split()))
+        if not 1 <= len(names) <= 6:
+            raise ValueError("Ein bis sechs lokale Modelle angeben.")
+        image = missions.image_name()
+        await consent(f"Docker · {image} · bis zu {len(names)*3} Läufe mit generiertem Python-Code. "
+                      f"Keine Projektdateien im Container. Modelle: {', '.join(names)}")
+    elif cmd == "/pipeline":
+        inputs, goal = quality.pipeline_inputs(root, arg)
+        image = missions.image_name()
+        await consent(f"Docker · {image} · bis zu vier Läufe mit python -m pytest -q\n"
+                      f"Dateien, Diff und Testauszug an das lokale Modell · {arg}")
+    elif cmd == "/gate":
+        number, _, check = arg.partition(" ")
+        draft = app.job_pool.proposal(number, allow_bundle=True)
+        image = missions.image_name()
+        if not check:
+            check = await asyncio.to_thread(quality.prepare, root, draft)
+        if not check.strip() or len(check)>2000:
+            raise ValueError("Kürzeren Testbefehl angeben.")
+        await consent(f"Docker · {image} · zweimal ausführen\n{check}\n{quality.review(draft)}\n{draft.diff}")
+    elif cmd in ("/autopilot", "/overnight", "/sandbox", "/verify", "/reproduce", "/release", "/deps"):
         image, plan = missions.image_name(), test_plan(cmd, arg)
         await consent(f"Docker · {image} · bis zu {plan[3]+1} Läufe in Kopie · offline\n{plan[0]}" +
                       ("\nDatei und Testauszug ans lokale Modell" if plan[3] else ""))

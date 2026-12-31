@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import lab
+from . import lab, model_center
 from . import android, android_sdk, fastboot, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
@@ -389,14 +389,14 @@ class ToolMsg(Vertical):
         old, new = str(self.args.get("old_text", "")), str(self.args.get("new_text", ""))
         if not old and not new:
             return None
-        rows = [l for l in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0)
-                if not l.startswith(("---", "+++", "@@"))]
+        rows = [line for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0)
+                if not line.startswith(("---", "+++", "@@"))]
         t = Text()  # Umbruch steuert CSS (.tool-body.-diff: abschneiden statt umbrechen)
         limit = 12
-        width = min(110, max((len(l) for l in rows[:limit]), default=0) + 1)  # gleich breiter Block
-        for i, l in enumerate(rows[:limit]):
-            add = l.startswith("+")
-            sign, body = l[:1], l[1:]
+        width = min(110, max((len(line) for line in rows[:limit]), default=0) + 1)  # gleich breiter Block
+        for i, line in enumerate(rows[:limit]):
+            add = line.startswith("+")
+            sign, body = line[:1], line[1:]
             bg = T.DIFF_ADD_BG if add else T.DIFF_DEL_BG
             t.append(f" {sign} ", style=f"bold {T.MINT if add else T.RED} on {bg}")
             t.append(body[:width].ljust(width), style=f"{T.TEXT if add else '#d9a3b4'} on {bg}")
@@ -411,7 +411,7 @@ class ToolMsg(Vertical):
         n = self.tool_name
         body: Text | None = None
         summary, scolor, glyph, gcolor, state = "", T.DIM, "✓", T.MINT, "-ok"
-        warn = n in ("write_file", "edit_file") and any(l.startswith(tools.SYNTAX_MARK) for l in lines)
+        warn = n in ("write_file", "edit_file") and any(line.startswith(tools.SYNTAX_MARK) for line in lines)
 
         def plain(rows: list[str], color: str) -> Text:
             return Text("\n".join(r[:200] for r in rows), style=color)
@@ -421,11 +421,11 @@ class ToolMsg(Vertical):
             body = plain(lines[:4], T.RED)
         elif warn:
             glyph, gcolor, state = "!", T.ORANGE, "-warn"
-            i = next(i for i, l in enumerate(lines) if l.startswith(tools.SYNTAX_MARK))
+            i = next(i for i, line in enumerate(lines) if line.startswith(tools.SYNTAX_MARK))
             summary, scolor = "Syntaxfehler – Agent repariert", T.ORANGE
             body = plain(lines[i + 1:i + 3], T.ORANGE)
         elif n == "read_file":
-            summary = f"{sum(1 for l in lines if chr(9) in l[:12])} Zeilen"
+            summary = f"{sum(1 for line in lines if chr(9) in line[:12])} Zeilen"
         elif n == "use_skill":
             summary, scolor = f"Skill geladen · {len(lines)} Zeilen Anleitung", T.VIOLET
         elif n == "edit_file":
@@ -439,7 +439,7 @@ class ToolMsg(Vertical):
         elif n == "run_shell":
             m = re.match(r"\[exit code (-?\d+)\]", lines[0])
             code = int(m.group(1)) if m else 0
-            out = [l for l in lines[1:] if l.strip()]
+            out = [line for line in lines[1:] if line.strip()]
             summary, scolor = f"exit {code}", T.MINT if code == 0 else T.RED
             if code != 0:
                 glyph, gcolor, state = "✗", T.RED, "-err"
@@ -769,7 +769,7 @@ class SkillInstallScreen(FitToWindow, ModalScreen[bool]):
                 t.append(self.reason + "\n\n", style="white")
             t.append("✦ Skills installieren  ", style="bold #a77bff")
             t.append(p.source.label(), style=f"bold {ACCENT2}")
-            t.append(f"\nPaket ", style=MUTED)
+            t.append("\nPaket ", style=MUTED)
             t.append(p.pack, style="bold white")
             t.append(f" · {len(p.skills)} Skills · {len(p.commands)} Befehle · "
                      f"{p.total_bytes / 1024:.0f} KB → {skills.SKILLS_DIR / p.pack}", style=MUTED)
@@ -1136,7 +1136,7 @@ class DGKNApp(App):
         self._ports = {}
         self._ports_busy = False
         self.job_pool = jobs.Jobs()
-        self.auto_model = self.auto_index = False
+        self.smart_memory = self.auto_model = self.auto_index = False
         self.session_status = "ready"
         self.last_goal = self.next_step = ""
         self._save_warning = ""
@@ -1536,6 +1536,15 @@ class DGKNApp(App):
         await self._add(Static(t, classes="info"))
 
     # ------------------------------------------------------------ Sitzung sichern & fortsetzen
+    def prepare_handover(self):
+        if not self.ws.trusted or self.agent.device_session:
+            return ""
+        if not self.save_state().saved:
+            raise ValueError("Sicherung fehlgeschlagen. Verlauf bleibt erhalten.")
+        data = session.handover(self)
+        return ("\n[DGKN · Prüfnachweis vor Komprimierung] " + data["verification"]
+                + "\nVor weiteren Änderungen Dateistand und offene Tests prüfen.")
+
     def save_state(self) -> session.SaveResult:
         if not self.agent or not self.ws.trusted:
             return session.SaveResult()
@@ -1550,7 +1559,7 @@ class DGKNApp(App):
         return result
 
     def reset_project(self):
-        self.auto_model = self.auto_index = False
+        self.smart_memory = self.auto_model = self.auto_index = False
         self.ws.link = None
         self.ws.history = tools.history.History()
         self.ws.device_snapshot.clear()
@@ -1909,6 +1918,9 @@ class DGKNApp(App):
     async def run_agent(self, text: str, handoff: jobs.Job | None = None) -> None:
         assert self.agent
         previous_report = self.agent.report
+        measure = None
+        started = 0
+        kind = routing.task_kind(text)
         goal = text
         self._set_busy(True, "Denkt nach")
         try:
@@ -1930,12 +1942,11 @@ class DGKNApp(App):
                          "Prüfe den aktuellen Projektstand vor Änderungen.\n" +
                          json.dumps({"job": handoff.number, "output": output}, ensure_ascii=False))
             if handoff is None and self.auto_model:
-                kind = routing.task_kind(goal)
-                models = await routing.available(self.client, self.cfg)
-                if self.ws.link:
-                    models = [row for row in models if "tools" in row["caps"] and row["name"] not in self.ws.failed_probes]
-                selected = routing.choose(models, kind,
-                                          self.cfg.get("model"), self.agent.estimate_tokens() + len(text) // 3)
+                names, details = await model_center.rank(self, kind, self.agent.estimate_tokens() + len(text)//3)
+                if not names:
+                    raise ValueError("Keine geeigneten Modelle. /auto off\n" + details)
+                selected = names[0]
+                self.models_cache = await self.client.list_models()
                 if selected != self.cfg.get("model"):
                     await self.switch_model(selected, announce=False)
                 await self.info(f"Auto · {kind} → {selected}")
@@ -1963,6 +1974,12 @@ class DGKNApp(App):
             self.last_goal = goal.split("\n", 1)[0][:180]
             self.next_step = ""
             self.session_status = "running"
+            if self.auto_model and handoff is None and not self.agent.device_session:
+                row = next((r for r in self.models_cache if r["name"] == self.cfg["model"]), None)
+                if row:
+                    measure = model_center.identity(self.cfg["host"], row)
+                    started = time.monotonic()
+            self.agent.retention = model_center.retention(self)
             await self.agent.run(text, self)
             if self.auto_index and self.agent.report and not self.agent.device_session:
                 await asyncio.to_thread(knowledge.remember_report, self.ws.cwd, self.agent.report)
@@ -1981,11 +1998,14 @@ class DGKNApp(App):
             await self.on_turn_end()
             await self.error(f"{e.__class__.__name__}: {e}")
         finally:
+            self.agent.retention = None
             if self.agent.report is not None and self.agent.report is not previous_report:
                 await self._add(ResultLine(self.agent.report))
             self._set_busy(False)
             self.save_state()
             self.topbar.refresh()
+            if measure and self.session_status in ("ready", "error"):
+                await model_center.observe(self, measure, kind, started, self.session_status == "error")
 
     @work(exclusive=True, group="agent")
     async def run_bang(self, command: str) -> None:
@@ -2032,7 +2052,10 @@ class DGKNApp(App):
             prompt = argument if mode in ("plan", "map") else ""
             cfg = self.cfg
             if self.auto_model and mode == "plan":
-                chosen = routing.choose(await routing.available(self.client, self.cfg), "plan", cfg.get("model"))
+                names, details = await model_center.rank(self, "plan")
+                if not names:
+                    raise ValueError(details)
+                chosen = names[0]
                 cfg = dict(cfg, model=chosen)
                 await self.info(f"Auto · plan → {chosen}")
             result = await terminal.run(self.ws.cwd, cfg, mode, prompt,
@@ -3071,6 +3094,8 @@ class DGKNApp(App):
                         "dauerhaft: /set ctx_start <wert>)")
             config.save(c)
             if key == "host":
+                self.smart_memory = False
+                self.models_cache = []
                 await self.client.close()
                 self.client = Ollama(val)
                 if self.agent:
@@ -3280,7 +3305,7 @@ class DGKNApp(App):
         if sub == "autostart":
             val = rest.lower()
             # autostart AN = Skills merken sich ihren Zustand; AUS (Standard) = beim Start immer alle aus
-            off = not (val in ("an", "on", "1", "true")) if val else self.cfg.get("skills_default_off", True)
+            off = val not in ("an", "on", "1", "true") if val else self.cfg.get("skills_default_off", True)
             self.cfg["skills_default_off"] = off
             config.save(self.cfg)
             return await self.info(

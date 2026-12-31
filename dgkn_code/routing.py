@@ -37,32 +37,33 @@ async def available(client, cfg):
             continue
         if not (caps & {"tools", "completion"}):
             continue
-        candidates.append(dict(model, caps=caps, context=info["context_length"]))
+        candidates.append(dict(model, caps=caps, context=info["context_length"], show=info["show"]))
     if not candidates:
         raise ValueError("Keine geeigneten lokalen Modelle gefunden.")
     return candidates
 
 
+def eligible(row, kind, minimum):
+    required = {"vision":{"vision","tools"}, "code":{"tools"}, "plan":set()}[kind]
+    return required <= row["caps"] and (not row["context"] or row["context"] >= minimum)
+
+
+def preference(row, kind, current):
+    caps, name = row["caps"], row["name"]
+    score = 2 * ("tools" in caps) + (name == current)
+    if kind == "code" and "code" in name.lower():
+        score += 5
+    if kind == "plan" and "thinking" in caps:
+        score += 5
+    return score
+
+
 def choose(models, kind, current, minimum=0):
-    eligible = []
-    for row in models:
-        caps = row["caps"]
-        if kind == "vision" and not {"vision", "tools"} <= caps:
-            continue
-        if kind == "code" and "tools" not in caps:
-            continue
-        if row["context"] and row["context"] < minimum:
-            continue
-        name = row["name"]
-        score = 2 * ("tools" in caps) + (name == current)
-        if kind == "code" and "code" in name.lower():
-            score += 5
-        if kind == "plan" and "thinking" in caps:
-            score += 5
-        eligible.append((score, row["context"], name))
-    if not eligible:
+    choices = [(preference(row, kind, current), row["context"], row["name"])
+               for row in models if eligible(row, kind, minimum)]
+    if not choices:
         raise ValueError(f"Kein geeignetes Modell für {kind} und diesen Kontext. /caps oder /auto off")
-    return max(eligible)[2]
+    return max(choices)[2]
 
 
 async def workflow(job, root, cfg, models, name, goal):

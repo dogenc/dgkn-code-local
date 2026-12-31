@@ -199,6 +199,7 @@ class Agent:
     ws: tools.Workspace
     cfg: dict
     capabilities: list[str] = field(default_factory=list)
+    retention: str | int | None = field(default=None, init=False)
     messages: list[dict] = field(default_factory=list)
     stats: Stats = field(default_factory=Stats)
     policy: security.Policy = field(default_factory=security.Policy)
@@ -392,7 +393,7 @@ class Agent:
         stream = self.client.chat_stream(
             self.cfg["model"], payload,
             self.tool_schemas() if (use_tools and self.native_tools) else None,
-            self.options(), think, self.cfg.get("keep_alive", "30m"),
+            self.options(), think, self.retention if self.retention is not None else self.cfg.get("keep_alive", "30m"),
         )
         splitter = ThinkSplitter()
 
@@ -1004,6 +1005,8 @@ class Agent:
     async def compact(self, ui: UI) -> None:
         if len(self.messages) <= 2:
             return
+        transition = getattr(ui, "prepare_handover", None)
+        note = transition() if transition else ""
         convo = []
         for m in self.messages[1:]:
             role = m["role"]
@@ -1031,7 +1034,7 @@ class Agent:
         previous = self.messages
         self.messages = [
             {"role": "system", "content": self.system_prompt()},
-            context_view.retained_message("[Zusammenfassung der bisherigen Sitzung]\n" + summary, kept),
+            context_view.retained_message("[Zusammenfassung der bisherigen Sitzung]\n" + summary + note, kept),
             {"role": "assistant", "content": "Verstanden, ich habe den Kontext und mache dort weiter."},
         ]
         if self.estimate_tokens() >= .95 * self.cfg["num_ctx"]:

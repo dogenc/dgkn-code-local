@@ -83,7 +83,7 @@ class Ollama:
         tools: list[dict] | None,
         options: dict,
         think: bool | None,
-        keep_alive: str = "30m",
+        keep_alive: str | int = "30m",
     ) -> AsyncIterator[dict]:
         if self.compat:
             if tools or any(m.get("images") for m in messages):

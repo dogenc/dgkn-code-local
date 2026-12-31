@@ -129,7 +129,10 @@ async def semantic(root, client, cfg, model, query):
 
 
 async def benchmark(job, client, cfg, names):
+    from . import model_center
     models = await routing.available(client, cfg)
+    if not names or len(names) > 12:
+        raise ValueError("Ein bis zwölf Modelle angeben.")
     for name in names:
         model = next((m for m in models if m["name"] == name), None)
         if not model:
@@ -137,21 +140,27 @@ async def benchmark(job, client, cfg, names):
         started = time.monotonic()
         result = await terminal.run(Path.cwd(), dict(cfg, model=name), "ask",
                                     "Python: Was ergibt sum(i*i for i in range(6) if i%2)? Nur die Zahl.")
+        key = model_center.identity(cfg["host"], model)
+        model_center.record(key, "python", int(result["answer"].strip()=="35"), time.monotonic()-started)
         tools = "–"
         if "tools" in model["caps"]:
-            tools = "OK" if await routing.probe(client, dict(cfg, model=name)) else "Fehler"
+            tick = time.monotonic()
+            tools = "OK" if await asyncio.wait_for(routing.probe(client, dict(cfg, model=name)), 90) else "Fehler"
+            model_center.record(key, "tools", int(tools=="OK"), time.monotonic()-tick)
         vision = "–"
         if "vision" in model["caps"]:
             image = base64.b64encode(Path(__file__).with_name("horse.png").read_bytes()).decode()
-            reply = await terminal.complete(client, cfg, name, cfg["num_ctx"], "Only one word.",
-                                            "What animal is shown?", "", image=image)
+            tick = time.monotonic()
+            reply = await asyncio.wait_for(terminal.complete(client, cfg, name, cfg["num_ctx"], "Only one word.",
+                                            "What animal is shown?", "", image=image), 120)
             vision = "OK" if reply["answer"].lower().strip(". ") in ("horse", "pferd") else "offen"
+            model_center.record(key, "vision-test", int(vision=="OK"), time.monotonic()-tick)
         quant = (model.get("details") or {}).get("quantization_level", "–")
         job.append(f"{name} · {quant} · Python {'OK' if result['answer'].strip()=='35' else 'offen'} · "
                    f"Tools {tools} · Bild {vision} · {time.monotonic()-started:.1f} s\n")
 
 
-def impact(root, name):
+def dependents(root, name):
     """Static reverse import closure for Python, including relative imports."""
     project.read_file(root, name)
     if not name.endswith(".py"):
@@ -201,6 +210,14 @@ def impact(root, name):
         for dep in sorted(reverse.get(module(path), set()) - seen):
             seen.add(dep)
             pending.append(dep)
-            test = Path(dep).name.startswith("test_") or dep.endswith("_test.py")
-            lines.append(("Test · " if test else "") + f"{dep} ← {path}")
+            lines.append((dep, path))
+    return lines, skipped
+
+
+def impact(root, name):
+    paths, skipped = dependents(root, name)
+    lines = []
+    for dep, path in paths:
+        test = Path(dep).name.startswith("test_") or dep.endswith("_test.py")
+        lines.append(("Test · " if test else "") + f"{dep} ← {path}")
     return f"{len(lines)} mögliche Folgen · {skipped} übersprungen\n" + "\n".join(lines[:100])
