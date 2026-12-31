@@ -1,7 +1,4 @@
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.1.0)
-
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.1.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
-
+![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
 
 <p align="center">
   <img src="docs/readme/version.svg?v=da14f3ee8306" height="24" alt="Version 2.1.0">
@@ -87,6 +84,10 @@
   <a href="#usb-und-esp-live-erkennen">USB &amp; ESP</a> &nbsp;·&nbsp;
   <a href="#sicherheit">Sicherheit</a>
 </p>
+
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.1.0)
+
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.1.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit

@@ -23,7 +23,7 @@ def test_badge_cache_keys():
 
 
 def test_single_dashboard():
-    """One high-resolution dashboard at the very top, with a matching release key."""
+    """Keep the horse banner above the badges and the single dashboard."""
     import re
     from PIL import Image
 
@@ -31,7 +31,14 @@ def test_single_dashboard():
     assert f"dgkn Code v{VERSION}" in readme
     assert f'alt="Version {VERSION}"' in readme
     shots = ROOT / "docs/screenshots"
-    assert readme.startswith("![") and readme.count("![") == 1
+    cover = ROOT / "docs/readme/cover.png"
+    key = sha256(cover.read_bytes()).hexdigest()[:12]
+    assert readme.splitlines()[0].endswith(f"](docs/readme/cover.png?v={key})")
+    assert readme.count("docs/readme/cover.png") == 1
+    assert readme.index("docs/readme/version.svg") < readme.index("docs/screenshots/main.png")
+    with Image.open(cover) as banner:
+        assert banner.size == (1800, 510)
+        banner.verify()
     assert re.findall(r"\(docs/screenshots/([^?)]+)\?v=([^)]+)\)", readme) == [("main.png", VERSION)]
     with Image.open(shots / "main.png") as image:
         assert image.width >= 1800 and image.height >= 1200
