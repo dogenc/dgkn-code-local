@@ -1,10 +1,10 @@
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.0.0)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.1.0)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.0.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.1.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=4c314f4677c3" height="24" alt="Version 2.0.0">
+  <img src="docs/readme/version.svg?v=da14f3ee8306" height="24" alt="Version 2.1.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -92,7 +92,7 @@
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.0.0** · [Mission Control und automatisierte Tests](#mission-control)
+**Neu in v2.1.0** · [Lokale Modellverwaltung](#lokale-modellverwaltung) · [Codequalität und Paketprüfung](#codequalität-und-paketprüfung)
 
 Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
 öffne ein [SSH-Terminal](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
@@ -124,6 +124,8 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Inhalt
 
+- [Lokale Modellverwaltung](#lokale-modellverwaltung)
+- [Codequalität und Paketprüfung](#codequalität-und-paketprüfung)
 - [Mission Control](#mission-control)
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
@@ -164,6 +166,131 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Dateien](#dateien)
 - [Tests](#tests)
 - [Lizenz](#lizenz)
+
+## Lokale Modellverwaltung
+
+Mit `/hub` siehst du die installierten Modelle, ihre Größe, Quantisierung,
+VRAM-Belegung und die ersten Zeichen der Modellversion. Wenn noch kein Modell
+installiert ist, kannst du in einem vertrauten Projekt direkt mit `/advisor code`
+beginnen. Für die Verwaltung muss Ollama auf diesem Computer laufen.
+
+| Befehl | Wirkung |
+|---|---|
+| `/advisor code`, `/advisor vision`, `/advisor plan` | Größenklassen mit grober Q4- und Q8-Schätzung für dein verfügbares RAM- und VRAM-Budget |
+| `/hub pull qwen2.5-coder:7b` | Modell aus der Registry herunterladen |
+| `/hub update qwen2.5-coder:7b` | Vorhandenen Tag aktualisieren |
+| `/hub load qwen2.5-coder:7b` | Modell für zehn Minuten in den Speicher laden |
+| `/hub unload qwen2.5-coder:7b` | Modell serverweit aus dem Speicher entladen |
+| `/hub delete qwen2.5-coder:7b` | Inaktives, entladenes Modell nach Freigabe entfernen |
+| `/model qwen2.5-coder:7b` | Chatmodell wählen |
+| `/memory on` und `/memory off` | Speicherverwaltung für diese Sitzung aktivieren oder beenden |
+
+Die Größenangaben sind Schätzungen für kurzen Kontext. Das Modellangebot
+ist eine lokale Beispielliste ohne Registry-Abfrage. Prüfe Modelllizenz,
+verfügbare Tags und tatsächliche Fähigkeiten vor dem Einsatz. Pull und Update
+benötigen Internet am Ollama-Server und können mehrere GiB übertragen.
+Für Änderungen sind ein exakter Name mit Tag, eine getrennte Verbindung,
+abgeschlossene Hintergrundjobs und eine eigene Freigabe erforderlich.
+Ein abgebrochener Download kann bereits Daten auf dem Server hinterlassen.
+
+Bei aktiver Speicherverwaltung setzt DGKN für normale Chat-Anfragen die
+Ollama-Haltezeit auf fünf Minuten. Bei weniger als 12 % freiem VRAM oder
+15 % freiem RAM gelten mindestens 1 GiB bzw. 2 GiB als Reserve. Wird eine
+Reserve unterschritten, fordert DGKN die Freigabe des verwendeten Modells
+nach der Antwort an. Weitere Werkzeugrunden können es neu laden.
+Andere Clients am selben Server können das ebenfalls merken.
+Bei aktiven Jobs oder Konnektoren bleibt die normale Haltezeit bestehen.
+
+### Modellwahl mit Messwerten
+
+```text
+/benchmark qwen2.5-coder:7b qwen3:8b
+/challenge qwen2.5-coder:7b qwen3:8b
+/metrics
+/route Finde die Ursache für den fehlgeschlagenen Warenkorbtest
+/auto on
+```
+
+- `/benchmark` prüft eine kurze Rechenaufgabe und bei gemeldeter Unterstützung
+  Tool Calling und Bilderkennung. Eine misslungene Tool-Probe schließt diese
+  Modellversion bis zur erfolgreichen Wiederholung oder zum Löschen der Messwerte
+  aus der automatischen Code- und Bildauswahl aus.
+- `/challenge` vergleicht ein bis sechs Modelle anhand von drei Python-Aufgaben.
+  DGKN führt die generierten Funktionen nach Freigabe in separaten, netzlosen
+  Docker-Containern ohne Projektdateien aus und vergleicht die Ergebnisse mit
+  vorgegebenen Werten. Pro Container gelten 20 Sekunden. Das ist ein kleiner
+  Funktionstest. Er belegt keine allgemeine Überlegenheit eines Modells.
+- `/route Auftrag` zeigt die Rangfolge mit Punkten und Ausschlussgründen, ohne
+  den Auftrag auszuführen. `/auto on` berücksichtigt die Werte bei künftigen
+  Aufgaben. Zwei aufeinanderfolgende gewertete Fehlschläge senken die Priorität
+  und lösen nach Möglichkeit einen Alternativvorschlag aus. DGKN wiederholt
+  ausgeführte Befehle dabei nicht.
+- `/metrics` zeigt Testergebnisse, durchschnittliche Dauer und verfügbare
+  Tokenraten. Die Punkte bei `challenge` sind anteilig. Eine Aufgabe ohne
+  prüfbaren Test zählt nur zur Zeitmessung. Ausführungsfehler können auch durch
+  die Umgebung entstehen. Die Werte sind Hinweise für die Auswahl.
+- Die SQLite-Datei `~/.dgkn/models/evidence.sqlite3` speichert maximal 5.000
+  Messungen für alle Projekte. Je Server, Modellversion und Aufgabentyp zählen
+  die letzten 30. Für die Codeaufgaben zählen bis zu drei Challenge-Läufe.
+  Die Messdaten enthalten keine Prompts, Dateiinhalte oder Testausgaben.
+  `/metrics clear` löscht nach Freigabe die Messungen des aktuellen Hosts.
+
+## Codequalität und Paketprüfung
+
+```text
+/preflight src/preis.py
+/pipeline src/preis.py src/steuer.py -- Verwende einheitliche Rundung auf Cent
+/mission
+/risk 1
+/gate 1
+```
+
+Ersetze `1` durch die angezeigte Entwurfs-ID. `/preflight` prüft die Syntax
+von Python oder JSON. Für Python ermittelt DGKN zusätzlich statische Abhängigkeiten
+und schlägt passende pytest-Dateien vor. `/risk ID` markiert unter anderem
+entfernte öffentliche Python-Funktionen, veränderte Signaturen, entfernte
+Assertions und neue Testausnahmen. Dynamische Abhängigkeiten und semantische
+Fehler können unentdeckt bleiben.
+
+`/pipeline` bearbeitet zwei bis fünf vorhandene Python-Quelldateien. DGKN
+prüft das Original, erzeugt bis zu drei Pakete auf demselben Ausgangsstand
+und startet jeweils `python -m pytest -q` in einer frischen Containerumgebung.
+Die gewählten Dateien, Diff und Fehlerauszüge gehen an das lokale Modell.
+Testdateien nach üblicher pytest-Namenskonvention sind als Ziele ausgeschlossen.
+Erst nach einem erkannten Testerfolg und einem Modellreview erscheint ein Paket.
+Prüfe den Diff und übernimm ihn gegebenenfalls mit `/apply ID`.
+
+`/gate ID` vergleicht Original und Einzelentwurf oder Paket in zwei isolierten
+Kopien. DGKN wählt betroffene Python-Tests und fällt bei fehlender Zuordnung
+auf den vollständigen pytest-Aufruf zurück. Mit `/gate ID python -m pytest -q`
+kannst du selbst einen Prüfbefehl festlegen. Fehlt ein vom Testparser erkanntes
+Ergebnis, bleibt die Prüfung offen. Prüfe auch die Ausgabe unter `/logs ID`
+mit der Jobnummer des Vergleichs. Keine dieser Prüfungen schreibt den Entwurf
+ins Originalprojekt.
+
+**Testumgebung vorbereiten.** Für einfache Python-Projekte gibt es ein
+[Beispiel-Image](docs/sandbox/Dockerfile). Der einmalige Build benötigt Netz.
+Ergänze projektspezifische Abhängigkeiten im Image vor dem Einsatz.
+
+```powershell
+docker build -t dgkn-pytest:local docs/sandbox
+$env:DGKN_SANDBOX_IMAGE = "dgkn-pytest:local"
+dgkn
+```
+
+Unter Linux und macOS verwende `export DGKN_SANDBOX_IMAGE=dgkn-pytest:local`.
+Weitere Speicher- und Laufzeitgrenzen stehen unter [Mission Control](#mission-control).
+
+### Kontextübergabe
+
+Vor der Komprimierung sichert DGKN in vertrauten Projekten außerhalb von
+Gerätesitzungen den bisherigen Verlauf und eine strukturierte Übergabe.
+`/handover` zeigt das letzte Ziel, Modell, geänderte Pfade, Teststatus und
+den nächsten Schritt. Die private Klartextdatei unter
+`~/.dgkn/sessions/<Projektkennung>.handover.json` wird bei der nächsten
+Übergabe ersetzt. `/clear` entfernt sie zusammen mit der Sitzung.
+Mit `/resume` setzt du die private Sitzung fort. `/handoff ID Ziel`
+übergibt weiterhin einen konkreten Hintergrundjob an den Chat.
 
 ## Mission Control
 
@@ -971,7 +1098,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.0.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.1.0`.
 
 ## Start
 
@@ -1009,7 +1136,7 @@ Die früheren Analysebefehle wie `/team` und `/brief` behalten ihren eigenen Les
 Aufträgen und `/plan`. DGKN prüft die lokal angebotenen Fähigkeiten und das
 Kontextlimit. Für Code bevorzugt es Tool-Modelle mit Code-Spezialisierung im Namen,
 für Planung Modelle mit Thinking und für Kamera oder Bildschirm Modelle mit
-Vision und Tool Calling. Schlüsselwörter und Modellnamen sind Anhaltspunkte.
+Vision und Tool Calling. Messwerte aus [Modelltests](#modellwahl-mit-messwerten), Speicherbedarf und belegte Fehler ergänzen diese Heuristik.
 `/auto off` beendet die Automatik. Die Auswahl der drei Agentenrollen bleibt manuell.
 Ein Wechsel des Hauptmodells wirkt wie `/model` und aktualisiert das zuletzt genutzte Modell.
 
@@ -2051,6 +2178,8 @@ Code in `dgkn_code/`:
 |---|---|
 | `app.py` | Textual-TUI, Dialoge, Befehle, Kopfzeile |
 | `maintenance.py` | WinGet und Papierkorb |
+| `model_center.py`, `challenge.py` | Modellverwaltung, Messungen und Python-Aufgaben |
+| `quality.py` | Risikoanalyse, Paketprüfungen und Testvergleich |
 | `lab.py`, `missions.py`, `workbench.py` | Missionen, Containerläufe, Sicherungen und Browservergleich |
 | `intelligence.py` | Python-Analyse, LSP, Embeddings und Modellproben |
 | `dgknuse.py`, `computer.py` | Fähigkeiten, Einzelbilder und DGKNuse |
