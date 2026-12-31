@@ -22,8 +22,8 @@ def test_badge_cache_keys():
         assert readme.count(f'src="docs/readme/{path.name}?v={key}"') == 1, path.name
 
 
-def test_release_gallery():
-    """Catch stale screenshot URLs and unreferenced captures at release time."""
+def test_single_dashboard():
+    """One high-resolution dashboard at the very top, with a matching release key."""
     import re
     from PIL import Image
 
@@ -31,17 +31,11 @@ def test_release_gallery():
     assert f"dgkn Code v{VERSION}" in readme
     assert f'alt="Version {VERSION}"' in readme
     shots = ROOT / "docs/screenshots"
-    expected = {p.name for p in shots.glob("*.png")} - {"header.png"}
-    expected.add("dgkn-Code.gif")
-    links = re.findall(r"\(docs/screenshots/([^?)]+)(?:\?v=([^)]+))?\)", readme)
-    assert {name for name, _ in links} == expected
-    for name, version in links:
-        assert version == VERSION
-        with Image.open(shots / name) as image:
-            assert image.width >= 900
-            if name.endswith(".gif"):
-                assert image.is_animated
-            image.verify()
+    assert readme.startswith("![") and readme.count("![") == 1
+    assert re.findall(r"\(docs/screenshots/([^?)]+)\?v=([^)]+)\)", readme) == [("main.png", VERSION)]
+    with Image.open(shots / "main.png") as image:
+        assert image.width >= 1800 and image.height >= 1200
+        image.verify()
 
 
 def test_badges_and_destinations():

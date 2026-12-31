@@ -1,7 +1,10 @@
-![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=1.3.0)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.0.0)
+
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.0.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=b56a08a9ee35" height="24" alt="Version 1.3.0">
+  <img src="docs/readme/version.svg?v=4c314f4677c3" height="24" alt="Version 2.0.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -20,7 +23,7 @@
   <br>
   <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/vision.svg?v=166273ddeec4" height="24" alt="Vision"></a>
   <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/kamera.svg?v=cc88de930255" height="24" alt="Kamera"></a>
-  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/desktop.svg?v=d3a4920f15fb" height="24" alt="Desktop"></a>
+  <a href="#bildschirm-kamera-und-desktop"><img src="docs/readme/desktop.svg?v=d49a6c0f36bd" height="24" alt="DGKNuse"></a>
   <a href="#dashboard-im-vergleich"><img src="docs/readme/gpu-ram.svg?v=cfee12daac67" height="24" alt="GPU + RAM"></a>
   <a href="#wlan-bluetooth-und-android"><img src="docs/readme/hardware.svg?v=46a3fd4447e0" height="24" alt="Hardware"></a>
   <a href="#programme-installieren-und-dateien-entfernen"><img src="docs/readme/winget.svg?v=c0500b555064" height="24" alt="WinGet"></a>
@@ -89,7 +92,9 @@
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v1.3.0** · Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
+**Neu in v2.0.0** · [Mission Control und automatisierte Tests](#mission-control)
+
+Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
 öffne ein [SSH-Terminal](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
 oder speichere [verschlüsselte Projektprofile](#verschlüsselte-verbindungsprofile).
 Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen können.
@@ -97,33 +102,29 @@ Mit `/connect models` prüfst du, welche lokalen Modelle Konnektoren nutzen kön
 Mit `/ios` startest du die [iOS-Forensik](#ios-forensik) auch ohne Modell.
 Mit `/radios` prüfst du [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android). Mit `/obd` kannst du [Motorwerte passiv auswerten und Messungen vergleichen](#obd-menü-und-messberichte) und [Fernseher und Elektronik bedienen](#fernseher-und-elektronik).
 
-[Demo als GIF ansehen](docs/screenshots/dgkn-Code.gif?v=1.3.0) · [Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
+[Bestehende Installation aktualisieren](#bestehende-installation-aktualisieren)
 
 ## Dashboard im Vergleich
 
 Mit `F2` blendest du das [Hardware-Dashboard](#dashboard-f2-oder-dash-einaus) ein oder aus.
-Die Ansicht passt sich automatisch an die Fenstergröße an. Die Aufnahmen zeigen die CLI von v1.3.0 mit einem Beispielprojekt, simulierten Hardwarewerten, Modellantworten und Testausgaben.
+Die Ansicht passt sich automatisch an die Fenstergröße an.
 
 ### Vollständige Ansicht
 
 Ab **100 Spalten und 28 Zeilen** siehst du links GPU, VRAM, CPU und RAM.
 Rechts kannst du die Kontextlänge einstellen und den Speicherbedarf deines Modells prüfen.
 
-![Vollständiges Dashboard mit GPU-Last, VRAM- und RAM-Balken, Kontextregler und Testbericht](docs/screenshots/main.png?v=1.3.0)
 
 **Hardware im Detail** · Im Beispiel sind 9,3 von 12 GB Grafikspeicher
 belegt. Davon nutzt Ollama 8,1 GB. Der Arbeitsspeicher liegt bei 13,4 von 32 GB.
-
-![Dashboard-Ausschnitt mit GPU-Auslastung, Temperatur, VRAM, CPU und RAM](docs/screenshots/hardware.png?v=1.3.0)
 
 ### Kompakte Ansicht
 
 In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile sichtbar.
 
-![Kompakte CLI mit Pferdelogo, GPU-Last, Temperatur, RAM und VRAM in einer Zeile](docs/screenshots/compact.png?v=1.3.0)
-
 ## Inhalt
 
+- [Mission Control](#mission-control)
 - [Highlights](#highlights)
 - [Programme installieren und Dateien entfernen](#programme-installieren-und-dateien-entfernen)
 - [WLAN, Bluetooth und Android](#wlan-bluetooth-und-android)
@@ -163,6 +164,118 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Dateien](#dateien)
 - [Tests](#tests)
 - [Lizenz](#lizenz)
+
+## Mission Control
+
+Mit `/mission` siehst du laufende Aufträge, RAM, GPU und VRAM. Wähle mit ↑ und ↓
+einen Job, öffne mit Enter das Protokoll und stoppe ihn dort mit Strg+X.
+`/logs ID` und `/stop ID` funktionieren direkt. F1 zeigt alle Befehle.
+Für die folgenden Funktionen muss der Arbeitsordner als vertrauenswürdig markiert sein.
+
+### Vom Fehler zum getesteten Entwurf
+
+Angenommen, `preis.py` rundet Centbeträge falsch und du hast dafür einen Test.
+Mit diesen Befehlen prüfst du zuerst das Original und lässt danach Änderungen testen.
+
+```text
+/snapshot preis.py
+/reproduce python -m pytest -q tests/test_preis.py
+/autopilot preis.py Runde auf volle Cent -- python -m pytest -q tests/test_preis.py
+/mission
+```
+
+Der Autopilot testet den Ausgangszustand und bis zu drei Entwürfe. Bei
+`/overnight Datei Ziel -- Testbefehl` sind es maximal acht Entwürfe. DGKN gibt
+dem lokalen Modell die Datei, das Ziel und bei Bedarf den letzten Fehlerauszug.
+Nach Exitcode 0 prüft das Modell den Diff. Lies das Ergebnis im Job und übernimm
+es bei Bedarf mit `/apply ID`. Das Review kann Fehler übersehen. Ein bestandener
+Befehl sagt nur etwas über die tatsächlich ausgeführten Prüfungen aus.
+Der Prozess muss während des Laufs geöffnet bleiben.
+
+**Docker vorbereiten.** Verwende einen lokalen Linux-Containerdienst mit dem
+Standard-Socket bzw. Docker Desktop im Linux-Modus. Setze `DGKN_SANDBOX_IMAGE`
+auf ein bereits vorhandenes, vertrauenswürdiges Image mit `/bin/sh`, `tar`,
+deinen Projektabhängigkeiten und Testwerkzeugen. Der Standard `python:3.12-slim`
+enthält normalerweise weder pytest noch build. Für die Beispiele brauchst du
+ein entsprechend vorbereitetes Image. DGKN lädt keine Images automatisch.
+
+- `/sandbox Befehl` und `/reproduce Befehl` starten je einen isolierten Lauf.
+  `/verify` verwendet standardmäßig `python -m pytest -q`. Ein eigener Befehl ist möglich.
+- `/deps` führt pip check und pip list für die Python-Umgebung im Container aus.
+  `/release` prüft mit pytest, baut ein Wheel ohne Build-Isolation und führt pip check aus.
+  Das Wheel bleibt im temporären Container. Es erfolgt keine Veröffentlichung.
+- Pro Test erhält der Container eine frische Kopie über die Standardeingabe.
+  Versteckte Dateien, geschützte Pfade, Links und typische Build-Ordner fehlen.
+  Auch normale Dateien können Geheimnisse enthalten. Grenze der Kopie sind 128 MiB
+  und 10.000 Einträge. Keine Host-Verzeichnisse, kein externes Netz, 1 GiB RAM,
+  zwei CPUs, 128 Prozesse, 180 Sekunden pro Lauf. Fehlt Docker, endet der Auftrag.
+  Die älteren Befehle `/try`, `/bench` und `!` laufen weiterhin auf dem Host.
+
+### Code, Modelle und Agenten
+
+| Eingabe | Ergebnis |
+|---|---|
+| `/outline preis.py` | Python-Importe, Definitionen und Aufrufe mit Zeilennummern |
+| `/impact preis.py` | Statische Python-Importketten bis zu möglichen Tests. Dynamische Importe können fehlen. |
+| `/symbol preis.py brutto Runde auf Cent` | Nur eine eindeutige Funktion oder Klasse auf Modulebene als syntaxgeprüfter Entwurf |
+| `/lsp preis.py` | Pyright-Diagnose einer temporären Einzeldatei. Benötigt ein ausführbares pyright-langserver im PATH. Projektimporte können fehlen. |
+| `/tests tests/test_preis.py preis.py -- Prüfe Rundung` | Entwurf für eine bestehende Testdatei mit dem angegebenen Quelltext als Kontext |
+| `/migrate preis.py Auf Decimal umstellen` | Änderungsvorschlag für eine einzelne Datei |
+| `/parallel preis.py Behebe Rundungsfehler` | Drei parallele Varianten wie bei `/race` |
+| `/swarm preis.py` | Drei manuell gewählte Modellplätze prüfen nacheinander je drei Aspekte. Mehrfachwahl desselben Modells ist möglich. |
+| `/agents preis.py Ziel` | Planung, Implementierung und Prüfung mit drei frei wählbaren Modellplätzen |
+| `/benchmark ModellA ModellB` | Zeit und Python-Kurzaufgabe, bei gemeldeter Unterstützung zusätzlich Tool-Aufruf und Bilderkennung am Pferdelogo. Ohne Namen wird das aktuelle Modell geprüft. |
+| `/semantic nomic-embed-text Wo wird gerundet?` | Bis zu sechs ähnliche Treffer aus den ersten 256 indexierten Abschnitten mit lokalem Ollama-Embedding-Modell |
+
+Für lokale Server mit kompatibler Chat-Completions-API wie LM Studio, llama.cpp
+oder vLLM kannst du beispielsweise `/set host http://127.0.0.1:1234/v1` verwenden
+und anschließend mit `/model` ein Modell wählen. Der Adapter bietet Textchat
+ohne Bild- oder Werkzeugaufrufe. Der Server selbst muss offline konfiguriert sein.
+Zurück zu Ollama geht es mit `/set host http://localhost:11434` und `/model`.
+
+### Projektgedächtnis und Sicherungen
+
+- `/teach Rundung | Geldbeträge mit Decimal rechnen` ergänzt die lokale
+  Wissensdatenbank. `/recall Rundung` zeigt passende Einträge.
+- `/watch-code` aktualisiert den lokalen Index bis zu 30 Minuten alle 15 Sekunden
+  und protokolliert geänderte Pfade. `/watch` bleibt für Geräte reserviert.
+- `/replay` zeigt die letzten 30 Phasen der neuen Hintergrundaufträge.
+  `.dgkn/session/missions.json` enthält bis zu 100 Zeitpunkte, Befehlsnamen,
+  Jobnummern und Zustände. Die ausführliche [Sitzungsübergabe](#sitzungen-fortsetzen)
+  bleibt separat. Ein gestarteter Auftrag wird nach einem Neustart nicht erneut ausgeführt.
+- `/snapshot Datei` ersetzt nach Freigabe die letzte private Klartextkopie dieser Textdatei.
+  `/restore Datei` erzeugt einen prüfbaren Entwurf für die noch vorhandene Datei.
+  Erst `/apply ID` schreibt ihn. Die Sicherung und Browserbilder liegen projektbezogen
+  unter `~/.dgkn/workbench/` und bleiben auch nach `/clear` erhalten.
+
+### Browser, Geräte und eigene Rechner
+
+`/visual http://localhost:3000` öffnet eine lokale Seite mit Playwright in
+375, 768 und 1440 Pixel Breite. DGKN meldet Überläufe, JavaScript-Fehler und
+den Anteil geänderter Pixel seit der letzten Aufnahme. Pro Größe wird ein PNG
+ersetzt. Dynamische Inhalte verändern den Vergleich. Für
+`/design app.css http://localhost:3000 Behebe den Überlauf` wählst du vorher
+ein lokales Vision-Modell. Es erhält die drei Bilder und erstellt anhand der
+Bildanalyse einen Änderungsvorschlag. Benötigt das Extra `services` und Chromium
+über `python -m playwright install chromium` oder `DGKN_CHROMIUM`.
+
+`/devices` zeigt Geräte, Änderungen und gefundene Hilfsprogramme. Die
+[Windows-Desktopsteuerung DGKNuse](#bildschirm-kamera-und-desktop) hat einen eigenen Modus.
+Für eigene Rechner setzt du `DGKN_MESH` auf bis zu sechs durch Leerzeichen getrennte
+SSH-Ziele, beispielsweise `entwickler@192.168.1.20 build-pi`. Jeder Rechner braucht
+OpenSSH-Zugang per Schlüssel, einen bereits geprüften Hostschlüssel und ein
+funktionierendes `dgkn` im nichtinteraktiven PATH. `/mesh` fragt die Diagnosen parallel ab.
+`/mesh review preis.py` sendet nach Freigabe die komplette Datei über SSH an **alle**
+angegebenen Rechner für eine Modellprüfung. Verwende nur eigene vertrauenswürdige
+Ziele und prüfe vorher den Dateiinhalt sowie deren Modellkonfiguration.
+
+`/research https://docs.python.org/3/library/decimal.html Wie runde ich?` ruft
+nach Freigabe eine HTTPS-Quelle ohne Weiterleitung ab. Das Modell erhält maximal
+6.000 Zeichen Text. Überprüfe Zitate im Original.
+Mit `python -m pip install -e ".[voice]"` und einem absoluten lokalen
+Whisper-Modellordner in `DGKN_WHISPER` schreibt `/voice` acht Sekunden deutsches
+Diktat ins Eingabefeld. Du prüfst und sendest selbst. `/voice speak Text` liest
+über die lokale Sprachengine vor. Audioeingabe erfordert ein Mikrofon und PortAudio.
 
 ## Highlights
 
@@ -649,8 +762,6 @@ Aussage zur Fahrsicherheit oder zu Herstellervorgaben.
 /connect off
 ```
 
-![Auswertung der Beispielmessung mit Drehzahl, Kühlmittel und Spannung](docs/screenshots/obd.png?v=1.3.0)
-
 `summary` zeigt letzten Wert, Minimum, Maximum, Änderung seit der ersten
 Messung und Anzahl pro Kanal. Eigene CSV-Dateien müssen im Projekt liegen,
 UTF-8 und die Kopfzeile `utc,pid,value,unit,ecu` verwenden. Dezimalpunkt,
@@ -712,8 +823,6 @@ DGKN sucht keine fremden Geräte im Netzwerk. Wähle genau ein Ziel aus der List
 /connect off
 ```
 
-![Freigabe einer Wiedergabepause für den ausgewählten Fernseher](docs/screenshots/tv.png?v=1.3.0)
-
 Im Chat funktionieren auch „Fernseher verbinden“, „Fernseher anzeigen“,
 „Verbinde TV media_player.wohnzimmer“, „Fernseher leiser“ und „Fernseher Pause“.
 Weitere Aktionen sind `play`, `stop`, `next`, `previous`, `volume_up`, `on` und
@@ -772,7 +881,7 @@ Native Werkzeuge aktiv
 Geräte · mit Bestätigung
 Bildschirm · gesperrt (Vision fehlt)
 Kamerabild · gesperrt (Vision fehlt)
-Desktop-Klick · gesperrt (Vision fehlt)
+DGKNuse · Klick · gesperrt (Vision fehlt)
 ```
 
 | Voraussetzung | Funktion |
@@ -780,7 +889,7 @@ Desktop-Klick · gesperrt (Vision fehlt)
 | Keine Meldung von `tools` | Nur Chat. Auch als Text ausgegebene Werkzeugaufrufe lösen keine Aktionen aus. |
 | `tools` | Werkzeuge für Code, Dateien, Shell und Geräte. Akkustand und Sensorwerte brauchen keine Bilderkennung. |
 | `tools` + `vision` | Einzelbilder von Kamera oder Windows-Hauptbildschirm an ein lokales Modell senden. |
-| Zusätzlich Computer-Use-Freigabe | Ein bestätigter Linksklick auf dem Windows-Hauptbildschirm pro aktueller Aufnahme. |
+| Zusätzlich DGKNuse-Freigabe | Ein bestätigter Linksklick oder eine Navigationstaste pro aktueller Windows-Aufnahme. |
 | `thinking` | Unterstützt den Denkmodus. Das gibt keine weiteren Werkzeuge frei. |
 
 Die Modellangaben zeigen, welche Eingaben Ollama akzeptiert. Sie belegen keine zuverlässige
@@ -791,6 +900,14 @@ Shell, Plugins und selbst gestartete Programme können eigene Hardwarezugriffe h
 
 ### Bildschirm, Kamera und Desktop
 
+**DGKNuse** ist die Desktopsteuerung für Windows. Mit `/dgknuse` prüfst du die
+Freigabe des aktuellen Modells. Bei `/dgknuse Öffne die Registerkarte Ansicht`
+erhält es nach Bestätigung ein Bildschirmfoto und kann bis zu fünf Eingaben
+vorschlagen. In diesem Modus stehen nur Linksklick und Navigationstasten bereit.
+Jede Aktion erfordert ein eigenes Ja. Enter im Freigabedialog lehnt ab.
+Nach jedem Schritt vergleicht DGKNuse die Bilder. Bei identischen Pixeln folgt nur
+noch eine Modellbewertung. Sichtbare Änderungen allein belegen keinen Erfolg.
+
 Für die Kamera im Projektordner optional `python -m pip install -e ".[vision]"` ausführen.
 „Was zeigt die Kamera?“ fordert ein Bild von Kamera 0 an. „Was siehst du auf meinem
 Bildschirm?“ erfasst den Hauptbildschirm. Bestätige erst, wenn keine privaten Inhalte
@@ -799,7 +916,7 @@ Das Bild geht einmal an die nächste Modellanfrage. DGKN speichert die Bilddaten
 Chat oder Audit-Log. Die Antwort kann Bildinhalte enthalten. Verwende einen rein lokalen
 Ollama-Dienst ohne Weiterleitung. DGKN sperrt externe Hosts und erkannte Cloud-Modelle.
 
-**Desktop-Klicks sind experimentell und standardmäßig aus.** Nur für ein Modell mit
+**DGKNuse und Desktop-Klicks sind experimentell und standardmäßig aus.** Nur für ein Modell mit
 nachgewiesener visueller Zielerkennung aktivieren. Exakten Modellnamen aus `/models`
 eintragen, mehrere Namen mit Komma trennen.
 
@@ -812,7 +929,11 @@ Beispiel „Klicke auf die Registerkarte Ansicht“. Prüfe die Zielkoordinaten 
 Achse, Ursprung oben links) und wechsle nach jeder Bestätigung wieder zum Ziel.
 Bei geänderter Umgebung des Klickpunkts, abweichender Auflösung oder nach 90 Sekunden
 bricht DGKN ab. Ein gleich aussehendes Ziel kann trotzdem falsch sein. Nur an unkritischen
-Fenstern testen. Es gibt keine automatische Tastatureingabe und keine Dauerkamera.
+Fenstern testen. Nach der Aktion erhält das Modell ein frisches Bild zum Vergleich. Bei
+geändertem Fokus oder gedrückten Zusatztasten fällt die Aktion aus. Erlaubt sind
+Tab, Escape, Pfeiltasten, Bild auf/ab, Enter und Leertaste. Auch Enter kann Dialoge
+bestätigen. Jede Eingabe braucht eine eigene Freigabe. Mit `DGKN_ALL_SCREENS=1`
+erfasst du ausdrücklich den gesamten virtuellen Windows-Desktop.
 
 ## Installation
 
@@ -850,7 +971,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v1.3.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.0.0`.
 
 ## Start
 
@@ -876,8 +997,6 @@ Wähle nacheinander mit Pfeiltasten und Enter die Modelle für **Planung**,
 Esc bricht die Auswahl ab. Vor der dritten Bestätigung startet kein Auftrag.
 Die Modelle arbeiten nacheinander, damit der Programmierer den Plan und der Prüfer
 den tatsächlichen Diff erhält. Alle drei laufen über lokales Ollama ohne Shellzugriff.
-
-![Zweiter von drei Schritten im Modellwähler für die Programmierung](docs/screenshots/agents.png?v=1.3.0)
 
 Mit `F5` siehst du Plan, Diff und Kritik. Teste den Entwurf mit `/try ID Befehl`
 und übernimm ihn bei Bedarf mit `/apply ID`. Das funktioniert für eine vorhandene
@@ -979,8 +1098,6 @@ Modellwahl bietet DGKN nach dem Verbinden passende Alternativen an. Bei aktiver
 Verbindung berücksichtigt auch `/auto` nur passende Modelle. Bis zur Auswahl
 bleiben `/call` und die direkten Befehle verfügbar. Für normalen Chat mit einem
 ungeeigneten Modell zuerst `/connect off` eingeben.
-
-![Lokale Modellliste mit gemeldetem Tool Calling und Ausschlussgrund](docs/screenshots/models.png?v=1.3.0)
 
 Der optionale Test fordert vom aktiven Modell genau einen strukturierten Aufruf
 mit festem Argument an. Eine Textantwort reicht nicht. Bei ungültiger Antwort
@@ -1094,8 +1211,6 @@ eine eigene SSH-Verbindung auf und erfordert eine Freigabe. Mit „Öffne Profil
 heimserver“ kannst du die Zielauswahl später erneut laden. Das Profil enthält
 keine SSH-Anmeldedaten. Eine interaktive Passwortanmeldung gilt nur für die
 jeweilige Terminalsitzung.
-
-![SSH-Freigabe mit Beispieladresse, Port und den verfügbaren Aktionen](docs/screenshots/ssh.png?v=1.3.0)
 
 IPv6-Adressen stehen in eckigen Klammern, z. B. `pi@[fd00::12]:2222`. Direkte Ziele
 mit IP, Benutzer oder Port verwenden OpenSSH ohne lokale SSH-Konfigurationsdateien.
@@ -1589,8 +1704,6 @@ Tempo und Pfad. `/logo` zeigt das große Pferd.
 Beim Start entsteht der Schriftzug **dgkn Code** aus blauem Matrix-Regen. Das Intro dauert vier
 Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt es sich erneut abspielen.
 
-![Matrix-Intro mit dem dgkn Code-Schriftzug](docs/screenshots/intro.png?v=1.3.0)
-
 ## Dashboard (F2 oder `/dash` ein/aus)
 
 [Beide Ansichten vergleichen](#dashboard-im-vergleich) · [Vollständig](#vollständige-ansicht) · [Kompakt](#kompakte-ansicht)
@@ -1617,8 +1730,6 @@ Vorschau mit Anfang, Ende und erkannten Fehlerstellen. **Übernehmen** ersetzt n
 **Merken** bewahrt die ausgewählte Dateilesung oder Shell-Ausgabe wörtlich bei der nächsten
 Zusammenfassung. **Lösen** hebt die Markierung auf. Während einer Aufgabe ist die Ansicht schreibgeschützt.
 
-![Modellkontext mit Aufteilung und Tool-Ausgabe](docs/screenshots/context.png?v=1.3.0)
-
 ## Aufgabenergebnis (F4)
 
 Nach einer Aufgabe öffnet ein Klick auf **Ergebnis** die tatsächlich geschriebenen Diffs und die
@@ -1627,8 +1738,6 @@ einer Sitzung ist der letzte Bericht wieder verfügbar. Der Dateizähler erfasst
 Ein erkannter Testlauf braucht für „bestanden“ Exitcode 0 und eine passende Erfolgsmeldung.
 Der Bericht unterscheidet gezielte Läufe vom pytest-Standardlauf und zeigt, wenn nach dem Test
 weitere Änderungen oder Shell-Befehle folgten. Das Kürzen des Modellkontexts erhält die Originalausgabe im Bericht.
-
-![Aufgabenergebnis mit Diffs und Testlauf](docs/screenshots/result.png?v=1.3.0)
 
 ## Befehlsmenü (F1)
 
@@ -1639,8 +1748,6 @@ dort schaltet **Enter** den markierten Skill an/aus (Menü bleibt offen). Auch �
 
 In allen Ja/Nein-Dialogen (Bestätigung, Ordner-Vertrauen, Skill aktivieren/installieren) bestätigt **Enter** die
 vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Abbrechen“.
-
-![Nach GitHub gefiltertes Befehlsmenü mit Aktionen und Beschreibungen](docs/screenshots/command-menu.png?v=1.3.0)
 
 ## Befehle in normaler Sprache
 
@@ -1802,8 +1909,6 @@ MCP-Server werden separat über die private mcp.json eingerichtet. Plugin-Hooks 
 (dauerhaft, nur diese Sitzung oder nein). Ohne Vertrauen läuft kein einziges Tool, und `DGKN.md` wird nicht geladen.
 Vertrauen gilt auch für Unterordner. Bei Benutzerordner, Laufwerkswurzel oder Systemordnern erscheint eine rote Warnung.
 
-![Bestätigungsdialog mit Diff-Vorschau vor einer Dateiänderung](docs/screenshots/permission.png?v=1.3.0)
-
 | Aktion | Normal | YOLO (`/yolo`) |
 |---|---|---|
 | Lesen/Suchen im Projektordner | frei | frei |
@@ -1830,7 +1935,7 @@ Außerdem gilt:
 
 ## Tools des Agenten
 
-`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `windows_package` · `trash_path` · `screen_view` · `camera_view` · `desktop_click` · `scan_devices` · `control_device` · `use_skill` (nur wenn Skills installiert sind)
+`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `windows_package` · `trash_path` · `screen_view` · `camera_view` · `desktop_click` · `desktop_key` · `scan_devices` · `control_device` · `use_skill` (nur wenn Skills installiert sind)
 
 HTTPS-Abrufe nutzen den Windows-Zertifikatsspeicher, so klappen sie auch hinter Virenscannern, die HTTPS prüfen.
 
@@ -1946,7 +2051,9 @@ Code in `dgkn_code/`:
 |---|---|
 | `app.py` | Textual-TUI, Dialoge, Befehle, Kopfzeile |
 | `maintenance.py` | WinGet und Papierkorb |
-| `computer.py` | Fähigkeiten, Einzelbilder und Desktop-Klick |
+| `lab.py`, `missions.py`, `workbench.py` | Missionen, Containerläufe, Sicherungen und Browservergleich |
+| `intelligence.py` | Python-Analyse, LSP, Embeddings und Modellproben |
+| `dgknuse.py`, `computer.py` | Fähigkeiten, Einzelbilder und DGKNuse |
 | `wireless.py` | Funkdiagnose, WLAN-Profile, Bluetooth LE und ADB |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |
