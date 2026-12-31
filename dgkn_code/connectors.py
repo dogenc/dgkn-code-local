@@ -57,13 +57,13 @@ def executable(name, root):
     return str(path)
 
 
-async def capture(argv, cwd, error, limit=MAX_RESPONSE):
+async def capture(argv, cwd, error, limit=MAX_RESPONSE, *, stdin=None, timeout=30):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k not in ("GH_HOST", "GITLAB_HOST", "GH_REPO", "GLAB_REPO",
                                                     "GH_DEBUG", "DEBUG", "DGKN_HA_TOKEN")}
     env.update(GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", GLAB_CHECK_UPDATE="false",
                NO_COLOR="1", GIT_TERMINAL_PROMPT="0")
-    proc = await asyncio.create_subprocess_exec(*argv, cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
+    proc = await asyncio.create_subprocess_exec(*argv, cwd=cwd, env=env, stdin=stdin if stdin is not None else asyncio.subprocess.DEVNULL,
                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
 
     async def read():
@@ -77,9 +77,9 @@ async def capture(argv, cwd, error, limit=MAX_RESPONSE):
         return data.decode("utf-8", "replace")
 
     try:
-        return await asyncio.wait_for(read(), 30)
+        return await asyncio.wait_for(read(), timeout)
     except asyncio.TimeoutError:
-        raise ValueError("Zeitlimit von 30 Sekunden erreicht.") from None
+        raise ValueError(f"Zeitlimit von {timeout} Sekunden erreicht.") from None
     finally:
         if proc.returncode is None:
             try:

@@ -749,7 +749,7 @@ class Agent:
             return "ERROR: Nur der ausgewählte Gerätekonnektor ist freigegeben.", False, True
         if not self.native_tools or (name in computer.HARDWARE and name not in self.tool_names()):
             return "ERROR: Funktion gesperrt. Siehe /caps.", False, True
-        if name in computer.VISUAL and (self._image or (name == "desktop_click" and not self._reference)):
+        if name in computer.VISUAL and (self._image or (name in computer.INPUTS and not self._reference)):
             return "ERROR: Erst ein aktuelles Bildschirmbild auswerten.", False, True
         if name == "connector_call":
             if not self.connector_ready:
@@ -894,9 +894,14 @@ class Agent:
                 if name != "camera_view":
                     await ui.on_info("In 3 Sekunden · jetzt zum Zielfenster wechseln.")
                     await asyncio.sleep(3)
-                if name == "desktop_click":
-                    computer.click(reference, **args)
-                    result = "Ein linker Klick ausgeführt."
+                if name in computer.INPUTS:
+                    action = computer.click if name == "desktop_click" else computer.keypress
+                    action(reference, **args)
+                    await asyncio.sleep(.6)
+                    self._image, self._reference = await asyncio.to_thread(computer.capture, "screen_view")
+                    changed = reference[1].tobytes() != self._reference[1].tobytes()
+                    result = ("Bild verändert." if changed else "Keine sichtbare Änderung. Nicht blind wiederholen.")
+                    result += " Prüfe das neue Bild vor dem nächsten Schritt. Bei Unklarheit anhalten."
                 else:
                     self._image, self._reference = await asyncio.to_thread(computer.capture, name)
                     result = "Einzelbild für die nächste Modellanfrage aufgenommen."

@@ -242,6 +242,9 @@ async def browser(target, action, args):
               }).slice(0,20).map(e=>e.tagName+'#'+e.id),
               text:document.body.innerText.slice(0,6000)})""")
             result["errors"] = errors[:10]
+            if action == "visual":
+                result.pop("text")
+                return result, await page.screenshot(animations="disabled", timeout=10000)
             return json.dumps(result, ensure_ascii=False)
         finally:
             await browser.close()

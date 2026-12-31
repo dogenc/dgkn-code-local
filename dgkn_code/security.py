@@ -226,7 +226,7 @@ class Policy:
         if name in ("windows_package", "trash_path"):
             return Decision(allowed=False, danger=True)
 
-        if name in ("scan_devices", "control_device", "screen_view", "camera_view", "desktop_click"):
+        if name in ("scan_devices", "control_device", "screen_view", "camera_view", "desktop_click", "desktop_key"):
             return Decision(allowed=False, danger=name != "scan_devices")
 
         if name in READ_TOOLS or name in WRITE_TOOLS:

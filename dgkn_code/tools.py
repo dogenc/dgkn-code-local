@@ -104,6 +104,8 @@ TOOL_SCHEMAS: list[dict] = [
         {"path": {"type": "string"}}, ["path"]),
     _fn("screen_view", "Request one primary screen image. Wait for the next turn before clicking.", {}, []),
     _fn("camera_view", "Request one image from the default camera.", {}, []),
+    _fn("desktop_key", "Send one navigation key to the unchanged foreground window. Verify the resulting image.",
+        {"key": {"type": "string", "enum": ["tab","escape","left","up","right","down","pageup","pagedown","enter","space"]}}, ["key"]),
     _fn("desktop_click", "One left click on the last screen image. Coordinates normalized 0..999 from top left.",
         {axis: {"type": "integer", "minimum": 0, "maximum": 999} for axis in ("x", "y")}, ["x", "y"]),
     _fn("scan_devices", "List hardware, serial ports, displays, Home Assistant and ADB devices with changes (+ added, - removed, "

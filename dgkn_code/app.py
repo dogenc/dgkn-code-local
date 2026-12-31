@@ -29,6 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
+from . import lab
 from . import android, android_sdk, fastboot, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
@@ -41,6 +42,7 @@ from .ollama_client import Ollama, OllamaError
 
 # Befehle, nach Themen gruppiert – dient Hilfe, Menü (F1) und Autovervollständigung.
 COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
+    ("Mission Control", lab.COMMANDS),
     ("Agent & Arbeitsweise", [
         ("/effort", "<low|medium|high|max>", "Gründlichkeit: Thinking, Denk-Budget, Schritte (ohne Angabe = Auswahl)"),
         ("/think", "[an|aus]", "Thinking an/aus (falls das Modell es kann)"),
@@ -169,7 +171,8 @@ SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 TOOL_LABEL = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit", "list_dir": "List",
               "glob": "Glob", "grep": "Grep", "run_shell": "Shell", "scan_devices": "Geräte", "control_device": "Geräteaktion", "fetch_url": "Fetch", "use_skill": "Skill",
               "windows_package": "WinGet", "trash_path": "Papierkorb",
-              "screen_view": "Bildschirm", "camera_view": "Kamera", "desktop_click": "Klick",
+              "screen_view": "DGKNuse · Bildschirm", "camera_view": "Kamera",
+              "desktop_click": "DGKNuse · Klick", "desktop_key": "DGKNuse · Taste",
               "find_skills": "Skill-Suche", "install_skill": "Skill-Vorschlag"}
 TOOL_ARG = {"read_file": "path", "write_file": "path", "edit_file": "path", "list_dir": "path",
             "glob": "pattern", "grep": "pattern", "run_shell": "command", "control_device": "action", "fetch_url": "url", "use_skill": "name",
@@ -1845,7 +1848,7 @@ class DGKNApp(App):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
         m = intent.match(text) if self.cfg.get("nl_commands", True) else None
-        if (m.command if m else text).split()[0].lower() not in ("/android", "/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE):
+        if (m.command if m else text).split()[0].lower() not in ("/android", "/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE, *lab.NAMES):
             self.prompt.remember(text)
         self.prompt.value = ""
         if text.startswith("/"):
@@ -2824,6 +2827,16 @@ class DGKNApp(App):
         finally:
             self._set_busy(False)
 
+    @work(exclusive=True, group="agent")
+    async def run_lab(self, cmd, arg):
+        self._set_busy(True, cmd)
+        try:
+            await lab.launch(self, cmd, arg)
+        except Exception as exc:
+            await self.error(str(exc) or type(exc).__name__)
+        finally:
+            self._set_busy(False)
+
     async def handle_command(self, line: str) -> None:
         parts = line.split(maxsplit=2)
         cmd, args = parts[0].lower(), parts[1:]
@@ -2834,6 +2847,10 @@ class DGKNApp(App):
             return await self.error("Im OBD-Modus sind nur passive Abfragen und Sitzungsbefehle verfügbar.")
         if cmd in ("/exit", "/quit", "/q"):
             self.exit()
+        elif cmd in lab.NAMES:
+            if not self.ws.trusted or self.busy:
+                return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
+            self.agent_worker = self.run_lab(cmd, line[len(cmd):].strip())
         elif cmd == "/ios":
             if not self.ws.trusted or self.busy:
                 return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
