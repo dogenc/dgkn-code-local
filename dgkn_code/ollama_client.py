@@ -15,6 +15,7 @@ class OllamaError(Exception):
 class Ollama:
     def __init__(self, host: str):
         self.host = host.rstrip("/")
+        self._digests = {}
         self.compat = self.host.endswith("/v1")
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=10.0), trust_env=False)
 
@@ -42,7 +43,9 @@ class Ollama:
         except httpx.HTTPError as e:
             raise OllamaError(f"Ollama nicht erreichbar unter {self.host} ({e.__class__.__name__}). Läuft 'ollama serve'?") from e
         r.raise_for_status()
-        return r.json().get("models", [])
+        rows = r.json().get("models", [])
+        self._digests = {row["name"]: row["digest"] for row in rows if row.get("digest") and row.get("name")}
+        return rows
 
     async def show(self, model: str) -> dict:
         if self.compat:
@@ -85,6 +88,15 @@ class Ollama:
         think: bool | None,
         keep_alive: str | int = "30m",
     ) -> AsyncIterator[dict]:
+        from . import fleet
+        stream = fleet.dispatch(self, model, (messages, tools, options, think, keep_alive))
+        try:
+            async for chunk in stream:
+                yield chunk
+        finally:
+            await stream.aclose()
+
+    async def _chat(self, endpoint, model, messages, tools, options, think, keep_alive):
         if self.compat:
             if tools or any(m.get("images") for m in messages):
                 raise OllamaError("Die lokale /v1-Schnittstelle unterstützt hier nur Text.")
@@ -115,7 +127,7 @@ class Ollama:
         if think is not None:
             payload["think"] = think
         try:
-            async with self.client.stream("POST", f"{self.host}/api/chat", json=payload) as r:
+            async with self.client.stream("POST", f"{endpoint}/api/chat", json=payload) as r:
                 if r.status_code != 200:
                     body = (await r.aread()).decode("utf-8", "replace")
                     try:

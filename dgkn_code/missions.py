@@ -111,7 +111,7 @@ async def run(job, root, cfg, image, check, name="", goal="", attempts=0, *, rep
             job.append(f"Exit {code}\n{output[-4000:]}\n")
             if code in (125, 126, 127):
                 raise ValueError("Container oder Testbefehl nicht startbar.")
-            if not attempts:
+            if not attempts or (not n and not code):
                 return "fehlgeschlagen" if code else "bestanden"
             if code:
                 failure = output

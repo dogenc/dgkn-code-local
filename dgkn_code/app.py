@@ -1,6 +1,8 @@
 """dgkn Code – Textual-TUI."""
 from __future__ import annotations
 
+from .language import tr
+
 import difflib
 import json
 import asyncio
@@ -50,6 +52,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/intro", "[an|aus]", "Matrix-Intro beim Start an/aus (einmalig: dgkn --no-intro)"),
         ("/gedanken", "[offen|auto]", "Gedanken-Anzeige: offen = immer mitlesen, auto = nach dem Denken zuklappen · Strg+O alle auf/zu"),
         ("/yolo", "", "Auto-Approve an/aus (Schreiben & Shell ohne Nachfrage)"),
+        ("/ops", "[status|metrics|nodes|audit|tasks]", "Betriebsstatus und lokale Messwerte"),
         ("/loop", "[on|off]", "Dauerlauf für lokale Aufgaben und lange Antworten"),
         ("/storage", "[show ID|delete ID|clean|index]", "Projektdateien und Vorschau-Cache prüfen"),
         ("/compact", "", "Verlauf jetzt zusammenfassen, um Kontext zu sparen"),
@@ -545,10 +548,10 @@ class PermissionScreen(FitToWindow, ModalScreen[str]):
         if not key or self.decision.danger:
             return None
         if key.startswith("fetch:"):
-            return f"Immer für {key[6:]} (A)"
+            return tr(f"Immer für {key[6:]} (A)", f"Allow {key[6:]} (A)")
         if key.startswith("read-outside:"):
-            return "Ordner immer lesen (A)"
-        return f"Immer {TOOL_LABEL.get(self.tool, self.tool)} erlauben (A)"
+            return tr("Ordner immer lesen (A)", "Allow reading this folder (A)")
+        return tr(f"Immer {TOOL_LABEL.get(self.tool, self.tool)} erlauben (A)", f"Allow {self.tool} for session (A)")
 
     def compose(self) -> ComposeResult:
         d = self.decision
@@ -557,9 +560,9 @@ class PermissionScreen(FitToWindow, ModalScreen[str]):
         with Vertical(id="perm", classes="danger" if d.danger else ""):
             t = Text()
             if d.danger:
-                t.append("⛔ ACHTUNG – heikle Aktion  ", style="bold #ff5470")
+                t.append(tr("⛔ ACHTUNG – heikle Aktion  ", "⛔ WARNING – sensitive operation  "), style="bold #ff5470")
             else:
-                t.append("⚠ Bestätigung nötig  ", style="bold #ffc04d")
+                t.append(tr("⚠ Bestätigung nötig  ", "⚠ Approval required  "), style="bold #ffc04d")
             t.append(self.title_text, style="bold white")
             yield Static(t, id="perm-title")
             if d.reasons:
@@ -571,11 +574,11 @@ class PermissionScreen(FitToWindow, ModalScreen[str]):
                 yield Static(Syntax(self.body_text or "(leer)", lexer, theme="monokai",
                                     word_wrap=True, background_color="#17142a"))
             with Horizontal(id="perm-buttons"):
-                yield Button("Ja, einmal (J)", id="yes", variant="warning" if d.danger else "success")
+                yield Button(tr("Ja, einmal (J)", "Yes, once (Y)"), id="yes", variant="warning" if d.danger else "success")
                 label = self._always_label()
                 if label:
                     yield Button(label, id="always", variant="primary")
-                yield Button("Nein (N)", id="no", variant="error")
+                yield Button(tr("Nein (N)", "No (N)"), id="no", variant="error")
 
     def on_mount(self) -> None:
         # Bei heiklen Aktionen ist "Nein" vorausgewählt, damit Enter nichts Gefährliches auslöst
@@ -842,7 +845,7 @@ class CommandMenu(FitToWindow, ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="menu-box"):
             yield Static(self.compose_head(), id="menu-head")
-            yield Input(placeholder="filtern …", id="menu-filter")
+            yield Input(placeholder=tr("filtern …", "filter …"), id="menu-filter")
             yield OptionList(id="menu-list")
 
     def on_mount(self) -> None:
@@ -990,7 +993,7 @@ class SkillActivateScreen(ModalScreen[bool]):
             yield Static(t)
             with Horizontal(id="activate-buttons"):
                 yield Button("Aktivieren & nutzen (Enter)", id="ok", variant="success")
-                yield Button("Nein (N)", id="no", variant="error")
+                yield Button(tr("Nein (N)", "No (N)"), id="no", variant="error")
 
     def on_mount(self) -> None:
         self.query_one("#ok", Button).focus()
@@ -1202,7 +1205,7 @@ class DGKNApp(App):
         yield VerticalScroll(id="log")
         with Vertical(id="bottom"):
             yield Static("", id="status")
-            yield PromptInput(placeholder="Was soll ich tun?  (/help für Befehle, !befehl für Shell)",
+            yield PromptInput(placeholder=tr("Was soll ich tun?  (/help für Befehle, !befehl für Shell)", "What shall I do?  (/help for commands, !command for shell)"),
                               id="prompt", suggester=SuggestFromList(list(COMMANDS), case_sensitive=False))
 
     async def on_mount(self) -> None:
@@ -1736,7 +1739,7 @@ class DGKNApp(App):
         c = self.cfg
         params = f"ctx {fmt_ctx(c['num_ctx'])} · temp {c['temperature']} · think {'an' if c['think'] else 'aus'}"
         if self.agent and not self.agent.native_tools:
-            params += " · Nur Chat"
+            params += tr(" · Nur Chat", " · Chat only")
         await self._add(build_banner(short_model(c["model"]), params, short_path(self.ws.cwd, 70)))
 
     # ------------------------------------------------------------ Log-Helfer
@@ -1768,15 +1771,15 @@ class DGKNApp(App):
             t.append(f"{frame} ", style=f"bold {T.SILVER}")
             t.append(f"{self.phase} …", style=f"bold {T.TEXT}")
             t.append(f"  {el}s     ", style=T.MUTED)
-            key(t, "Esc", "stoppen")
-            key(t, "Strg+O", "Gedanken")
+            key(t, "Esc", tr("stoppen", "stop"))
+            key(t, "Strg+O", tr("Gedanken", "Thinking"))
         else:
             t.append("● ", style=T.MINT)
-            t.append("bereit     ", style=T.SOFT)
-            key(t, "F1", "Menü")
-            key(t, "F3", "Kontext")
-            key(t, "Strg+O", "Gedanken")
-            key(t, "↑↓", "Verlauf")
+            t.append(tr("bereit     ", "ready     "), style=T.SOFT)
+            key(t, "F1", tr("Menü", "Menu"))
+            key(t, "F3", tr("Kontext", "Context"))
+            key(t, "Strg+O", tr("Gedanken", "Thinking"))
+            key(t, "↑↓", tr("Verlauf", "History"))
             key(t, "!", "Shell")
             key(t, "F2", "Dashboard")
         self.status.update(t)
@@ -3304,6 +3307,18 @@ class DGKNApp(App):
                 t.add_row("Audit-Log", str(security.LOG_DIR))
                 t.add_row("", "/trust remove – Vertrauen für diesen Ordner entziehen")
                 await self._add(Static(t, classes="info"))
+        elif cmd == "/ops":
+            from argparse import Namespace
+            from . import control, operations
+            action = line[len(cmd):].strip() or "status"
+            if action not in control.READ:
+                return await self.error("/ops status | metrics | nodes | audit | tasks")
+            try:
+                result = await operations.execute(Namespace(action=action, anchor=""), self.ws.cwd,
+                                                  self.cfg, lambda _: False)
+                await self.info(json.dumps(result, indent=2, ensure_ascii=False))
+            except Exception as exc:
+                await self.error(str(exc))
         elif cmd == "/loop":
             if self.busy or args not in ([], ["on"], ["off"]):
                 return await self.error("Im Leerlauf /loop on oder /loop off verwenden.")

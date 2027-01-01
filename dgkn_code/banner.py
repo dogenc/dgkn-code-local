@@ -1,6 +1,8 @@
 """Pferdeporträt für die Kopfzeile und die große Logoansicht."""
 from __future__ import annotations
 
+from .language import tr
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,13 +35,13 @@ def build_banner(model: str = "", params: str = "", cwd: str = "") -> Horizontal
     info.append("dgkn", style=f"bold {T.CYAN}")
     info.append(" Code", style=f"bold {T.TEXT}")
     info.append(f"  v{VERSION}", style=f"bold {T.SILVER}")
-    info.append("\nDein Coding-Agent, läuft komplett lokal auf Ollama.\n\n", style=T.MUTED)
-    for label, val in (("Modell", model), ("Setup", params), ("Ordner", cwd)):
+    info.append("\n" + tr("Dein Coding-Agent, läuft komplett lokal auf Ollama.", "Your coding agent runs locally with Ollama.") + "\n\n", style=T.MUTED)
+    for label, val in ((tr("Modell", "Model"), model), ("Setup", params), (tr("Ordner", "Folder"), cwd)):
         if val:
             info.append(f"{label:<8}", style=T.DIM)
             info.append(val + "\n", style=T.SOFT)
-    info.append("\nSchreib einfach, was du brauchst, zum Beispiel ", style=T.MUTED)
-    info.append("„erklär mir dieses Projekt“", style=T.CYAN)
+    info.append("\n" + tr("Schreib einfach, was du brauchst, zum Beispiel ", "Tell me what you need, for example "), style=T.MUTED)
+    info.append(tr("„erklär mir dieses Projekt“", "“explain this project”"), style=T.CYAN)
     info.append(".", style=T.MUTED)
 
     return Horizontal(

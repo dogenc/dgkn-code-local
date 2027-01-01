@@ -4,9 +4,11 @@
 
 [Quick start](#quick-start) · [Hardware dashboard](#hardware-dashboard) · [Deutsche Anleitung](#installation) · [License](LICENSE)
 
-![DGKN edits a VAT calculation, asks for approval and runs three tests](docs/screenshots/dgkn-Code.gif?v=2.4.1)
+![DGKN edits a VAT calculation, asks for approval and runs three tests](docs/screenshots/dgkn-Code.gif?v=2.5.0)
 
-*Recorded in DGKN's terminal UI with scripted model responses. The file edit and pytest run are real. The interface is currently in German.*
+*Recorded in DGKN's terminal UI with scripted model responses. The file edit and pytest run are real. The demo uses German. Set `DGKN_LANG=en` for English console help, prompts and selected controls.*
+
+**New in 2.5.0** · [Managed operations](docs/OPERATIONS.md) · Run offline Docker tests, review proposed repairs, compare code submissions and check local Ollama replicas with `dgkn --ops console`.
 
 ## Quick start
 
@@ -34,15 +36,15 @@ Press **F2** to see how much memory the model and context are expected to use.
 Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardware and model data.
 
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.4.1)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.5.0)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.4.1. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.5.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 <details>
 <summary>Explore all integrations and tools · Alle Funktionen und Logos</summary>
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=ae02fb7f1843" height="24" alt="Version 2.4.1">
+  <img src="docs/readme/version.svg?v=7abe62de36fa" height="24" alt="Version 2.5.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -132,7 +134,17 @@ Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardw
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.4.1** · [Silberblaue Mähne und kompakte Statusanzeige](#kopfzeile-und-intro)
+**Neu in v2.5.0** · [Betriebsmodus und Grenzen](docs/OPERATIONS.md)
+
+Mit `dgkn --ops console` öffnest du die lokale Konsole. Gib `help` für die Befehle und `lang en` oder `lang de` für die Sprache ein. In der klassischen Oberfläche liefern `/ops status`, `/ops nodes`, `/ops metrics` und `/ops audit` einen Überblick.
+
+- **Reparaturen** laufen mit bis zu drei Entwürfen und isolierten Tests. Vor dem Schreiben prüfst du den Diff. Nach der Übernahme läuft pytest erneut.
+- **Betrieb** umfasst drei lokale Rollen, ein prüfbares Protokoll, verschlüsselte Notizen und die Verteilung auf passende Ollama-Instanzen.
+- **Qualität** lässt sich mit Plugins, Codeaufgaben und Dauertests prüfen. Signierte Updates brauchen einen separat eingerichteten Vertrauensschlüssel.
+
+Die klassische Sitzung behält ihre bisherigen Freigaben. Der Betriebsmodus allein ersetzt keine Benutzertrennung im Betriebssystem.
+
+**Seit v2.4.1** · [Silberblaue Mähne und kompakte Statusanzeige](#kopfzeile-und-intro)
 
 **Seit v2.4.0** · [Funktionen direkt im Chat aufrufen](#befehle-in-normaler-sprache)
 
@@ -1380,7 +1392,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.4.1`.
+Die Versionsabfrage zeigt `dgkn Code v2.5.0`.
 
 ## Start
 
@@ -2191,7 +2203,7 @@ Menübeschreibungen. Bei mehreren Treffern wählst du eine Aktion aus. Du kannst
 auch mit **Esc** abbrechen oder den Satz als normale Nachricht an den Agenten
 schicken. Für Plugins gibt es „Plugin NAME“.
 
-**Alle 145 eingebauten Hauptbefehle** lassen sich auch mit „Funktion NAME“
+**Alle 146 eingebauten Hauptbefehle** lassen sich auch mit „Funktion NAME“
 ohne Schrägstrich ansprechen. Mit „Funktion Planung: Neue API“ übergibst du
 gleich ein Ziel. Bei fehlenden Pflichtangaben zeigt DGKN das benötigte Format.
 Bei komplexen Aktionen können mehrere Werte in einer Zeile nötig sein.

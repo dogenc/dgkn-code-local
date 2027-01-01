@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import time
 import platform
 import re
 import uuid
@@ -348,6 +350,8 @@ class Agent:
                 except OSError:
                     pass
                 break
+        if os.getenv("DGKN_LANG") == "en":
+            parts["System"] += "\nRespond in English unless the user requests another language.\n"
         self.system_parts = parts
         return "".join(parts.values())
 
@@ -530,13 +534,24 @@ class Agent:
             self.messages.append({"role": "assistant", "content": reason})
             await ui.on_info(reason)
             return
+        started = time.monotonic()
+        outcome = "error"
         try:
             self.stats.ctx_used = self.estimate_tokens()
             self.checkpoint(ui)
             await self.select_skill(user_text, ui)
             await self._update_ctx(ui)
             await self._loop(ui)
+            outcome = "stopped" if self.stopped else "ok"
         finally:
+            if os.getenv("DGKN_TELEMETRY") == "1":
+                try:
+                    from . import control
+                    import psutil
+                    await asyncio.to_thread(control.record, "agent", outcome, time.monotonic() - started,
+                                            tokens=self.stats.output_tokens, rss=psutil.Process().memory_info().rss)
+                except Exception:
+                    await ui.on_info("Lokale Messwerte konnten nicht gespeichert werden.")
             if self.report and self.report.changes:
                 await asyncio.to_thread(self.report.verify_files, self.ws.cwd)
             self._skill_context = self._loaded_skill = ""

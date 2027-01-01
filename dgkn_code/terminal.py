@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import os
 import sys
 from urllib.parse import urlsplit
 
@@ -283,7 +284,13 @@ def render(result):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="dgkn", description="dgkn Code – lokaler Coding-Agent für Ollama")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--ops"]:
+        from . import operations
+        raise SystemExit(operations.main(argv[1:]))
+    if "DGKN_ROLE" in os.environ and argv not in (["--version"], ["--help"], ["-h"]):
+        raise SystemExit("DGKN_ROLE requires dgkn --ops console")
+    parser = argparse.ArgumentParser(prog="dgkn", epilog="dgkn --ops console · dgkn --ops --help", description="dgkn Code – lokaler Coding-Agent für Ollama")
     parser.add_argument("path", nargs="?", default=".", help="Arbeitsverzeichnis")
     parser.add_argument("-m", "--model", help="Modellname oder eindeutiger Teilname")
     parser.add_argument("--no-intro", action="store_true", help="TUI ohne Intro starten")

@@ -73,6 +73,7 @@ LABELS = {
     "intro": "startanimation",
     "gedanken": "gedankenanzeige",
     "yolo": "automatische freigabe",
+    "ops": "betriebsstatus|enterprise status",
     "loop": "dauerlauf|endlosschleife",
     "storage": "projektspeicher|speicherverbrauch|cache|speicherplatz|projektdateien und cache",
     "compact": "kontext komprimieren|verlauf zusammenfassen",
