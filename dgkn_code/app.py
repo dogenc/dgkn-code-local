@@ -275,6 +275,8 @@ class HeaderInfo(Static):
         kv(l2, "Denken", "an" if think_on else "aus", T.MINT if think_on else T.MUTED)
         eff = c.get("effort", "medium")
         kv(l2, "Effort", eff, EFFORT_STYLE.get(eff, T.SOFT))
+        state = app.loop_status
+        kv(l2, "Loop", state, T.MINT if state == "aktiv" else T.MUTED)
         if app.agent:
             n = len(app.agent.active_skills())
             if n:
@@ -1139,7 +1141,6 @@ class DGKNApp(App):
         self._ports = {}
         self._ports_busy = False
         self.job_pool = jobs.Jobs()
-        self.continuous = False
         self.auto_verify = True
         self.smart_memory = self.auto_model = self.auto_index = False
         self.session_status = "ready"
@@ -1563,8 +1564,17 @@ class DGKNApp(App):
         self._save_warning = warning
         return result
 
+    @property
+    def continuous(self) -> bool:
+        return self.cfg.get("continuous", True) is True
+
+    @property
+    def loop_status(self) -> str:
+        if not self.continuous:
+            return "aus"
+        return "aktiv" if self.agent and self.agent.loop_available() else "pausiert"
+
     def reset_project(self):
-        self.continuous = False
         self.auto_verify = True
         self.smart_memory = self.auto_model = self.auto_index = False
         self.ws.link = None
@@ -3091,6 +3101,7 @@ class DGKNApp(App):
             t.add_row("gedanken", c.get("think_view", "offen") + "  (Strg+O alle auf/zu)")
             t.add_row("auto_check", "an" if c.get("auto_check", True) else "aus")
             t.add_row("read_before_edit", "an" if c.get("read_before_edit", True) else "aus")
+            t.add_row("Dauerlauf", self.loop_status)
             t.add_row("loop_guard", "an" if c.get("loop_guard", True) else "aus")
             t.add_row("skill_discovery", "an" if c.get("skill_discovery", True) else "aus")
             t.add_row("skills autostart", "aus (Skills starten immer aus)" if c.get("skills_default_off", True) else "an")
@@ -3223,8 +3234,14 @@ class DGKNApp(App):
                 return await self.error("Dauerlauf benötigt lokalen Host, vertrauenswürdigen Ordner, "
                                         "aktiven Schleifenschutz und getrennte Konnektoren.")
             if args:
-                self.continuous = args == ["on"]
-            state = ("aktiv" if self.agent and self.agent.loop_available() else "pausiert") if self.continuous else "aus"
+                enabled = args == ["on"]
+                try:
+                    config.save(dict(c, continuous=enabled))
+                except OSError as exc:
+                    return await self.error(f"Dauerlauf unverändert · Speichern fehlgeschlagen: {exc}")
+                c["continuous"] = enabled
+                self.topbar.refresh()
+            state = self.loop_status
             await self.info(f"Dauerlauf {state} · /loop on oder off · Esc stoppt den Auftrag")
         elif cmd == "/storage":
             if not self.ws.trusted or self.busy:

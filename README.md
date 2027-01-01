@@ -1,7 +1,7 @@
 ![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=0f61060c22ae" height="24" alt="Version 2.3.0">
+  <img src="docs/readme/version.svg?v=aea99477c0cc" height="24" alt="Version 2.3.1">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -85,15 +85,15 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.3.0)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.3.1)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.3.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.3.1. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.3.0** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
+**Neu in v2.3.1** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
 
 **Seit v2.2.0** · [Dateiprüfung und Vorschau](#dateien-und-ergebnisse-prüfen) · [DGKNuse 2.0](#bildschirm-kamera-und-desktop)
 
@@ -173,12 +173,17 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Dauerlauf und Speicherverwaltung
 
-Mit `/loop on` kannst du in einem vertrauten Projekt länger schreiben und
-programmieren, ohne nach jeder Schrittrunde „weiter“ einzugeben. Starte danach
-deinen Auftrag wie gewohnt. `/loop` zeigt den Status. **Esc** stoppt den
-laufenden Auftrag. Mit `/loop off` stellst du im Leerlauf das normale
-Schrittlimit wieder her. Beim Start und beim Projektwechsel ist der Modus aus.
+**Der Dauerlauf ist standardmäßig eingeschaltet.** Starte deinen Auftrag wie
+gewohnt. Die Kopfzeile zeigt neben Effort, ob Loop aktiv, pausiert oder aus
+ist. Mit `/loop` kannst du den Status jederzeit im Leerlauf abfragen.
 
+- **Esc** stoppt den aktuellen Auftrag.
+- `/loop off` stellt das normale Schrittlimit wieder her. `/loop on` schaltet
+  den Dauerlauf wieder ein. DGKN merkt sich deine Wahl auch nach einem
+  Neustart oder Projektwechsel.
+- Fehlen die Voraussetzungen, pausiert der Dauerlauf automatisch. Sobald sie
+  wieder erfüllt sind, gilt deine gespeicherte Einstellung. YOLO bleibt
+  unabhängig davon standardmäßig aus.
 - Am Schrittlimit sichert DGKN die Sitzung und beginnt die nächste Runde,
   solange der Auftrag weitere Werkzeugaufrufe oder Textabschnitte braucht.
   Eine normale Schlussantwort beendet den Auftrag.
@@ -1332,7 +1337,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.3.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.3.1`.
 
 ## Start
 

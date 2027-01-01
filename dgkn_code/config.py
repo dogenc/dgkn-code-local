@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 APP_NAME = "dgkn Code"
 
 CONFIG_DIR = Path.home() / ".dgkn"
@@ -25,6 +25,7 @@ DEFAULTS: dict = {
     "repeat_penalty": 1.0,
     "think": True,
     "auto_approve": False,
+    "continuous": True,
     "max_steps": 40,
     "shell_timeout": 120,
     "max_tool_output": 12000,

@@ -39,3 +39,35 @@ def test_hardware_responsive(tmp_path, monkeypatch):
             assert app.dash.display
 
     asyncio.run(check())
+
+
+def test_continuous_default_and_saved_choice(tmp_path, monkeypatch):
+    from dgkn_code.agent import Agent
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
+    config.CONFIG_FILE.write_text('{"model":"demo"}')
+    monkeypatch.setattr(skills, "begin_session", lambda **kw: None)
+    app = DGKNApp(tmp_path, no_intro=True)
+    monkeypatch.setattr(app, "_after_intro", lambda _: None)
+    monkeypatch.setattr(app, "detect_hardware", lambda: None)
+    monkeypatch.setattr(app, "_poll_tick", lambda: None)
+    app.agent = Agent(None, app.ws, app.cfg, ["tools"])
+    app.ws.trusted = True
+
+    async def check():
+        async with app.run_test(size=(120, 40)):
+            assert app.loop_status == "aktiv" and not app.cfg["auto_approve"]
+            app.ws.trusted = False
+            assert app.loop_status == "pausiert"
+            app.ws.trusted = True
+            assert app.loop_status == "aktiv"
+            await app.handle_command("/loop off")
+            app.reset_project()
+            assert app.loop_status == "aus" and not config.load()["continuous"]
+            await app.handle_command("/loop on")
+            assert app.loop_status == "aktiv" and config.load()["continuous"]
+            assert not config.load()["auto_approve"]
+
+    asyncio.run(check())
