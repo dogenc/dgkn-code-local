@@ -60,8 +60,8 @@ async def dispatch(owner, model, args):
     results = await asyncio.gather(
         *(inventory(owner.client, u) for u in nodes), return_exceptions=True
     )
-    identity = owner._digests.get(model)
-    if isinstance(results[0], dict) and results[0].get(model):
+    identity = pins().get(model) or owner._digests.get(model)
+    if not identity and isinstance(results[0], dict) and results[0].get(model):
         identity = results[0][model]
         owner._digests[model] = identity
     if not identity:
@@ -107,3 +107,83 @@ async def dispatch(owner, model, args):
         finally:
             loads[url] -= 1
     raise OllamaError("No available local replica with matching model digest.")
+
+
+def pins():
+    import json
+    import re
+
+    try:
+        values = json.loads(os.getenv("DGKN_MODEL_PINS", "{}"))
+        if not isinstance(values, dict) or not all(
+            isinstance(d, str) and re.fullmatch(r"[a-f0-9]{64}", d)
+            for d in values.values()
+        ):
+            raise ValueError
+        return values
+    except ValueError as exc:
+        raise OllamaError(
+            "DGKN_MODEL_PINS requires a JSON object with SHA-256 digests"
+        ) from exc
+
+
+async def discover(owner):
+    """Cold start via a replica requires a previously pinned, exact model identity."""
+    nodes = hosts(owner.host)
+    expected = pins()
+
+    async def read(url):
+        response = await owner.client.get(url + "/api/tags", timeout=5)
+        response.raise_for_status()
+        return response.json()["models"]
+
+    responses = await asyncio.gather(*(read(n) for n in nodes), return_exceptions=True)
+    master = responses[0]
+    identities = dict(owner._digests)
+    if isinstance(master, list):
+        identities = {row["name"]: row.get("digest") for row in master}
+    elif (
+        isinstance(master, httpx.HTTPStatusError) and master.response.status_code < 500
+    ):
+        raise master
+    identities.update(expected)
+    selected = {}
+    sources = {}
+    for url, rows in zip(nodes, responses):
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            name = row["name"]
+            if url != owner.host and (
+                not identities.get(name) or name.endswith((":cloud", "-cloud"))
+            ):
+                continue
+            if row.get("digest") != identities.get(name):
+                continue
+            selected.setdefault(name, row)
+            sources.setdefault(name, []).append(url)
+    if not selected and not isinstance(master, list):
+        raise OllamaError("Primary offline and no replica matches a known digest")
+    owner._digests = identities
+    owner._sources = sources
+    return list(selected.values())
+
+
+async def metadata(owner, model):
+    for url in owner._sources.get(model, []):
+        try:
+            r = await owner.client.post(
+                url + "/api/show", json={"model": model}, timeout=10
+            )
+            if 400 <= r.status_code < 500:
+                raise OllamaError(r.text)
+            r.raise_for_status()
+            info = r.json()
+            if url != owner.host and (
+                info.get("remote_host") or info.get("remote_model")
+            ):
+                continue
+            return info
+        except httpx.HTTPError:
+            continue
+    raise OllamaError("No matching replica with local model metadata")

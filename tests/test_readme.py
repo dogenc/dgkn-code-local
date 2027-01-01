@@ -35,7 +35,10 @@ def test_single_dashboard():
     key = sha256(cover.read_bytes()).hexdigest()[:12]
     assert readme.splitlines()[0].endswith(f"](docs/readme/cover.png?v={key})")
     assert readme.count("docs/readme/cover.png") == 1
-    assert readme.index("docs/screenshots/main.png") < readme.index("docs/readme/version.svg")
+    assert readme.index("docs/readme/version.svg") < readme.index("docs/screenshots/dgkn-Code.gif")
+    for path in (ROOT / "docs/readme").glob("*.svg"):
+        lead = readme.split("docs/screenshots/dgkn-Code.gif")[0]
+        assert f"docs/readme/{path.name}?" in lead and "<details" not in lead
     with Image.open(cover) as banner:
         assert banner.size == (1800, 510)
         banner.verify()
@@ -93,12 +96,12 @@ def test_silver_blue_brand_and_dashboard_colors():
         assert any(n > 1000 and rgb == (14, 12, 26) for n, rgb in colors)
 
 
-def test_demo_precedes_badges():
+def test_badges_precede_demo():
     from PIL import Image
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     demo = "docs/screenshots/dgkn-Code.gif"
-    assert readme.index(demo) < readme.index("docs/readme/version.svg")
+    assert readme.index(demo) > readme.index("docs/readme/version.svg")
     assert "scripted model responses" in readme
     with Image.open(ROOT / demo) as gif:
         assert gif.n_frames >= 5 and gif.info["loop"] == 0

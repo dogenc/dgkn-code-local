@@ -1,50 +1,7 @@
 ![dgkn Code Local – Local coding agent for Ollama](docs/readme/cover.png?v=b2c116895b05)
 
-**An Ollama coding agent for your terminal.** Review the diff before a local model edits your files, approve the test command, then check the result alongside live RAM and VRAM usage.
-
-[Quick start](#quick-start) · [Hardware dashboard](#hardware-dashboard) · [Deutsche Anleitung](#installation) · [License](LICENSE)
-
-![DGKN edits a VAT calculation, asks for approval and runs three tests](docs/screenshots/dgkn-Code.gif?v=2.5.0)
-
-*Recorded in DGKN's terminal UI with scripted model responses. The file edit and pytest run are real. The demo uses German. Set `DGKN_LANG=en` for English console help, prompts and selected controls.*
-
-**New in 2.5.0** · [Managed operations](docs/OPERATIONS.md) · Run offline Docker tests, review proposed repairs, compare code submissions and check local Ollama replicas with `dgkn --ops console`.
-
-## Quick start
-
-On Windows 10 or 11, install [Ollama](https://ollama.com/download), Git and Python 3.10+.
-With Ollama running, open PowerShell in a folder where you keep your projects.
-
-```powershell
-ollama pull qwen2.5-coder:7b
-git clone https://github.com/dogenc/dgkn-code-local.git
-cd dgkn-code-local
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\dgkn.exe -m qwen2.5-coder:7b
-```
-
-Try **“Explain how this project handles file edits.”** Use `/caps` to check model capabilities.
-Editing requires native tool calling. Press **F3** to inspect context or **F4** to review changes and test output.
-
-For longer tasks, DGKN summarizes earlier work and can continue across step limits.
-Press **Esc** to stop. Local inference needs no cloud API key. Remote models, web tools and connected services can send data off your machine.
-
-## Hardware dashboard
-
-Press **F2** to see how much memory the model and context are expected to use.
-Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardware and model data.
-
-
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.5.0)
-
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.5.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
-
-<details>
-<summary>Explore all integrations and tools · Alle Funktionen und Logos</summary>
-
 <p align="center">
-  <img src="docs/readme/version.svg?v=7abe62de36fa" height="24" alt="Version 2.5.0">
+  <img src="docs/readme/version.svg?v=414ba5095ffa" height="24" alt="Version 3.0.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -117,7 +74,45 @@ Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardw
   <a href="#passive-live-werte"><img src="docs/readme/obd.svg?v=fd5928896846" height="24" alt="OBD"></a>
 </p>
 
-</details>
+**An Ollama coding agent for your terminal.** Review the diff before a local model edits your files, approve the test command, then check the result alongside live RAM and VRAM usage.
+
+[Quick start](#quick-start) · [Hardware dashboard](#hardware-dashboard) · [Deutsche Anleitung](#installation) · [License](LICENSE)
+
+![DGKN edits a VAT calculation, asks for approval and runs three tests](docs/screenshots/dgkn-Code.gif?v=3.0.0)
+
+*Recorded in DGKN's terminal UI with scripted model responses. The file edit and pytest run are real. The demo uses German. Set `DGKN_LANG=en` for English CLI help, command menus, approval controls and dashboard labels. Some advanced dialogs remain in German.*
+
+**[3.0.0 · Enterprise Edition](docs/RELEASE.md)** · [Operations guide](docs/OPERATIONS.md) · Run offline Docker tests, review proposed repairs, compare code submissions and check local Ollama replicas with `dgkn --ops console`.
+
+## Quick start
+
+On Windows 10 or 11, install [Ollama](https://ollama.com/download), Git and Python 3.10+.
+With Ollama running, open PowerShell in a folder where you keep your projects.
+
+```powershell
+ollama pull qwen2.5-coder:7b
+git clone https://github.com/dogenc/dgkn-code-local.git
+cd dgkn-code-local
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\dgkn.exe -m qwen2.5-coder:7b
+```
+
+Try **“Explain how this project handles file edits.”** Use `/caps` to check model capabilities.
+Editing requires native tool calling. Press **F3** to inspect context or **F4** to review changes and test output.
+
+For longer tasks, DGKN summarizes earlier work and can continue across step limits.
+Press **Esc** to stop. Local inference needs no cloud API key. Remote models, web tools and connected services can send data off your machine.
+
+## Hardware dashboard
+
+Press **F2** to see how much memory the model and context are expected to use.
+Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardware and model data.
+
+
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=3.0.0)
+
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v3.0.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 <p align="center">
   <a href="#highlights"><strong>Alle Funktionen</strong></a> &nbsp;·&nbsp;
@@ -134,13 +129,15 @@ Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardw
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.5.0** · [Betriebsmodus und Grenzen](docs/OPERATIONS.md)
+**Neu in v3.0.0** · [Enterprise Edition](docs/RELEASE.md) · [Systemrichtlinien, Modellwahl und geprüfte Updates](docs/OPERATIONS.md#enterprise-edition)
+
+**Seit v2.5.0** · [Betriebsmodus und Grenzen](docs/OPERATIONS.md)
 
 Mit `dgkn --ops console` öffnest du die lokale Konsole. Gib `help` für die Befehle und `lang en` oder `lang de` für die Sprache ein. In der klassischen Oberfläche liefern `/ops status`, `/ops nodes`, `/ops metrics` und `/ops audit` einen Überblick.
 
 - **Reparaturen** laufen mit bis zu drei Entwürfen und isolierten Tests. Vor dem Schreiben prüfst du den Diff. Nach der Übernahme läuft pytest erneut.
 - **Betrieb** umfasst drei lokale Rollen, ein prüfbares Protokoll, verschlüsselte Notizen und die Verteilung auf passende Ollama-Instanzen.
-- **Qualität** lässt sich mit Plugins, Codeaufgaben und Dauertests prüfen. Signierte Updates brauchen einen separat eingerichteten Vertrauensschlüssel.
+- **Qualität** lässt sich mit Plugins, Codeaufgaben und Dauertests prüfen. Offizielle Updates prüfen den GitHub-Herkunftsnachweis mit einer aktuellen GitHub CLI.
 
 Die klassische Sitzung behält ihre bisherigen Freigaben. Der Betriebsmodus allein ersetzt keine Benutzertrennung im Betriebssystem.
 
@@ -1392,7 +1389,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.5.0`.
+Die Versionsabfrage zeigt `dgkn Code v3.0.0`.
 
 ## Start
 

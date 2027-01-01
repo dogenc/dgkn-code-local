@@ -1,6 +1,8 @@
 """One-shot terminal commands shared by the shell and Textual UI."""
 from __future__ import annotations
 
+from .language import tr
+
 import argparse
 import asyncio
 import json
@@ -46,11 +48,11 @@ def plain(text):
 
 def select_model(names, requested):
     if not names:
-        raise ValueError("Keine installierten Ollama-Modelle.")
+        raise ValueError(tr("Keine installierten Ollama-Modelle.", "No installed Ollama models."))
     if not requested:
         if len(names) == 1:
             return names[0]
-        raise ValueError("Mehrere Modelle verfügbar. Mit -m ein Modell wählen.")
+        raise ValueError(tr("Mehrere Modelle verfügbar. Mit -m ein Modell wählen.", "Multiple models available. Choose one with -m."))
     if requested in names:
         return requested
     matches = [n for n in names if requested.casefold() in n.casefold()]
@@ -73,7 +75,7 @@ def prepare(root, mode, prompt, files, stdin, staged):
         body = project.read_file(root, name)
         parts.append(f"{name}\n{body}")
     if not prompt.strip() and mode in ("ask", "plan", "team"):
-        raise ValueError("Bitte eine konkrete Aufgabe angeben.")
+        raise ValueError(tr("Bitte eine konkrete Aufgabe angeben.", "Enter a task."))
     if mode == "diagnose" and not stdin.strip():
         raise ValueError("Keine Ausgabe zur Diagnose. Mit 2>&1 auch stderr weiterleiten.")
     return "\n\n".join(parts)
@@ -107,12 +109,16 @@ def focus_log(data, limit):
         selected[i] for i in sorted(selected))
 
 
-async def model_settings(client, cfg):
+async def model_settings(client, cfg, mode="ask"):
     models = await client.list_models()
-    name = select_model([m["name"] for m in models], cfg.get("model"))
-    info = await client.model_info(name)
+    if cfg.get("model") == "auto":
+        from .optimizer import choose
+        name, info = await choose(client, models, mode)
+    else:
+        name = select_model([m["name"] for m in models], cfg.get("model"))
+        info = await client.model_info(name)
     if info["show"].get("remote_host") or info["show"].get("remote_model") or name.lower().endswith((":cloud", "-cloud")):
-        raise ValueError("Dieser Modus benötigt ein lokales Modell.")
+        raise ValueError(tr("Dieser Modus benötigt ein lokales Modell.", "This mode requires a local model."))
     caps = info["capabilities"]
     if caps and "completion" not in caps and "embedding" in caps:
         raise ValueError("Embedding-Modell kann keine Antworten erzeugen.")
@@ -122,7 +128,7 @@ async def model_settings(client, cfg):
 
 
 async def analyze(client, cfg, mode, prompt, data):
-    name, ctx, limit = await model_settings(client, cfg)
+    name, ctx, limit = await model_settings(client, cfg, mode)
     truncated = False
     if mode == "diagnose":
         excerpt = focus_log(data, limit)
@@ -163,7 +169,7 @@ async def complete(client, cfg, name, ctx, instruction, prompt, data, *, image=N
     splitter = ThinkSplitter()
     answer = plain("".join(s for kind, s in splitter.feed(text) + splitter.flush() if kind == "content")).strip()
     if not answer:
-        raise ValueError("Keine sichtbare Modellantwort.")
+        raise ValueError(tr("Keine sichtbare Modellantwort.", "No visible model response."))
     result = {"model": name, "answer": answer, "input_tokens": final.get("prompt_eval_count"),
               "output_tokens": final.get("eval_count")}
     return result
@@ -284,47 +290,52 @@ def render(result):
 
 
 def main(argv=None):
+    from . import policy
+    try:
+        machine = policy.activate()
+    except Exception as exc:
+        raise SystemExit(f"DGKN policy error · {exc}") from exc
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--ops"]:
         from . import operations
-        raise SystemExit(operations.main(argv[1:]))
+        raise SystemExit(operations.main(argv[1:], machine=machine))
     if "DGKN_ROLE" in os.environ and argv not in (["--version"], ["--help"], ["-h"]):
         raise SystemExit("DGKN_ROLE requires dgkn --ops console")
-    parser = argparse.ArgumentParser(prog="dgkn", epilog="dgkn --ops console · dgkn --ops --help", description="dgkn Code – lokaler Coding-Agent für Ollama")
-    parser.add_argument("path", nargs="?", default=".", help="Arbeitsverzeichnis")
-    parser.add_argument("-m", "--model", help="Modellname oder eindeutiger Teilname")
-    parser.add_argument("--no-intro", action="store_true", help="TUI ohne Intro starten")
+    parser = argparse.ArgumentParser(prog="dgkn", epilog="dgkn --ops console · dgkn --ops --help", description=tr("dgkn Code – lokaler Coding-Agent für Ollama", "DGKN Code – local coding agent for Ollama"))
+    parser.add_argument("path", nargs="?", default=".", help=tr("Arbeitsverzeichnis", "Working directory"))
+    parser.add_argument("-m", "--model", help=tr("Modellname oder eindeutiger Teilname", "Model name, unique substring or auto"))
+    parser.add_argument("--no-intro", action="store_true", help=tr("TUI ohne Intro starten", "Skip startup animation"))
     parser.add_argument("--version", action="version", version=f"dgkn Code v{config.VERSION}")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("-p", "--ask", metavar="FRAGE", help="Einmalige Anfrage, liest auch eine Pipe")
-    group.add_argument("--diagnose", action="store_true", help="Fehlerausgabe aus einer Pipe untersuchen")
-    group.add_argument("--map", nargs="?", const="", metavar="FILTER", help="Projektdateien und Symbole anzeigen")
-    group.add_argument("--team", metavar="ZIEL", help="Drei parallele Analysen mit gemeinsamer Auswertung")
-    group.add_argument("--plan", metavar="ZIEL", help="Plan aus Projektübersicht erstellen")
-    group.add_argument("--review", action="store_true", help="Lokalen Git-Diff prüfen")
-    group.add_argument("--commit-message", action="store_true", help="Commit-Text aus vorgemerkten Änderungen")
-    group.add_argument("--login", choices=["github", "gitlab"], help="Anmeldung über die offizielle Anbieter-CLI")
-    group.add_argument("--obd-report", metavar="CSV", help="Motorwerte aus Projekt-CSV ohne Modell auswerten")
-    group.add_argument("--obd-compare", nargs=2, metavar=("A", "B"), help="Zwei Motoraufzeichnungen vergleichen")
-    group.add_argument("--android-tools", action="store_true", help="Android SDK-Werkzeuge im PATH prüfen")
-    group.add_argument("--android-setup", metavar="ORDNER", help="Google SDK-Werkzeuge separat installieren")
-    group.add_argument("--fastboot-info", action="store_true", help="Fastboot-Gerät und Sperrstatus anzeigen")
-    group.add_argument("--fastboot-unlock", metavar="PRODUKT", help="OEM-Entsperrung mit Werksreset anfordern")
+    group.add_argument("-p", "--ask", metavar=tr("FRAGE", "QUESTION"), help=tr("Einmalige Anfrage, liest auch eine Pipe", "Ask once with optional input from a pipe"))
+    group.add_argument("--diagnose", action="store_true", help=tr("Fehlerausgabe aus einer Pipe untersuchen", "Diagnose piped error output"))
+    group.add_argument("--map", nargs="?", const="", metavar="FILTER", help=tr("Projektdateien und Symbole anzeigen", "List project files and symbols"))
+    group.add_argument("--team", metavar=tr("ZIEL", "GOAL"), help=tr("Drei parallele Analysen mit gemeinsamer Auswertung", "Combine three parallel analyses"))
+    group.add_argument("--plan", metavar=tr("ZIEL", "GOAL"), help=tr("Plan aus Projektübersicht erstellen", "Plan using the project map"))
+    group.add_argument("--review", action="store_true", help=tr("Lokalen Git-Diff prüfen", "Review the Git diff"))
+    group.add_argument("--commit-message", action="store_true", help=tr("Commit-Text aus vorgemerkten Änderungen", "Draft a commit message from staged changes"))
+    group.add_argument("--login", choices=["github", "gitlab"], help=tr("Anmeldung über die offizielle Anbieter-CLI", "Sign in with the official provider CLI"))
+    group.add_argument("--obd-report", metavar="CSV", help=tr("Motorwerte aus Projekt-CSV ohne Modell auswerten", "Analyze engine CSV without a model"))
+    group.add_argument("--obd-compare", nargs=2, metavar=("A", "B"), help=tr("Zwei Motoraufzeichnungen vergleichen", "Compare engine recordings"))
+    group.add_argument("--android-tools", action="store_true", help=tr("Android SDK-Werkzeuge im PATH prüfen", "Check Android SDK tools on PATH"))
+    group.add_argument("--android-setup", metavar=tr("ORDNER", "FOLDER"), help=tr("Google SDK-Werkzeuge separat installieren", "Install Google SDK tools separately"))
+    group.add_argument("--fastboot-info", action="store_true", help=tr("Fastboot-Gerät und Sperrstatus anzeigen", "Show Fastboot device and lock status"))
+    group.add_argument("--fastboot-unlock", metavar=tr("PRODUKT", "PRODUCT"), help=tr("OEM-Entsperrung mit Werksreset anfordern", "Request OEM unlock with factory reset"))
     for action in ("check", "flash"):
-        group.add_argument("--fastboot-" + action, nargs=4, metavar=("PRODUKT", "PARTITION", "IMAGE", "SHA256"),
-                           help="Partitionsimage prüfen" if action == "check" else "Einzelne Partition flashen")
-    group.add_argument("--android-forensics", action="store_true", help="Android-Metadaten über autorisiertes ADB")
-    group.add_argument("--android-ota", nargs=2, metavar=("ZIP", "SHA256"), help="Android-OTA nur vorprüfen")
-    group.add_argument("--android-flash", nargs=2, metavar=("ZIP", "SHA256"), help="Interaktives OTA-Sideload")
-    group.add_argument("--ios-usb", action="store_true", help="iPhone oder iPad ohne Modell prüfen")
-    group.add_argument("--ios-backup", metavar="ORDNER", help="Lokales Apple-Backup inventarisieren")
-    group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help="Apple-Backup-Indizes vergleichen")
-    group.add_argument("--doctor", action="store_true", help="Ollama, Modelle und Hardware prüfen")
+        group.add_argument("--fastboot-" + action, nargs=4, metavar=(tr("PRODUKT", "PRODUCT"), "PARTITION", "IMAGE", "SHA256"),
+                           help=tr("Partitionsimage prüfen", "Verify partition image") if action == "check" else tr("Einzelne Partition flashen", "Flash one partition"))
+    group.add_argument("--android-forensics", action="store_true", help=tr("Android-Metadaten über autorisiertes ADB", "Read Android metadata via authorized ADB"))
+    group.add_argument("--android-ota", nargs=2, metavar=("ZIP", "SHA256"), help=tr("Android-OTA nur vorprüfen", "Check OTA package only"))
+    group.add_argument("--android-flash", nargs=2, metavar=("ZIP", "SHA256"), help=tr("Interaktives OTA-Sideload", "Interactive OTA sideload"))
+    group.add_argument("--ios-usb", action="store_true", help=tr("iPhone oder iPad ohne Modell prüfen", "Check an iPhone or iPad without a model"))
+    group.add_argument("--ios-backup", metavar=tr("ORDNER", "FOLDER"), help=tr("Lokales Apple-Backup inventarisieren", "Inventory local Apple backup"))
+    group.add_argument("--ios-compare", nargs=2, metavar=("A", "B"), help=tr("Apple-Backup-Indizes vergleichen", "Compare Apple backup indexes"))
+    group.add_argument("--doctor", action="store_true", help=tr("Ollama, Modelle und Hardware prüfen", "Check Ollama, models and hardware"))
     parser.add_argument("--obd-limit", action="append", default=[], metavar="PID=MIN:MAX",
-                        help="Eigener Messbereich für --obd-report oder --obd-compare, mehrfach möglich")
-    parser.add_argument("--staged", action="store_true", help="Bei --review den Git-Index prüfen")
-    parser.add_argument("-f", "--file", action="append", default=[], help="Projektdatei zu -p, --team oder --plan hinzufügen")
-    parser.add_argument("--json", action="store_true", help="Maschinenlesbare Ausgabe")
+                        help=tr("Eigener Messbereich für --obd-report oder --obd-compare, mehrfach möglich", "Custom range for --obd-report or --obd-compare, repeatable"))
+    parser.add_argument("--staged", action="store_true", help=tr("Bei --review den Git-Index prüfen", "Review the staging area"))
+    parser.add_argument("-f", "--file", action="append", default=[], help=tr("Projektdatei zu -p, --team oder --plan hinzufügen", "Include a project file with -p, --team or --plan"))
+    parser.add_argument("--json", action="store_true", help=tr("Maschinenlesbare Ausgabe", "Machine-readable output"))
     a = parser.parse_args(argv)
     mode = next((k for k in ("ask", "map", "plan", "team") if getattr(a, k) is not None), None)
     if not mode:

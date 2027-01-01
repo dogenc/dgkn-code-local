@@ -1,7 +1,7 @@
 """dgkn Code – Textual-TUI."""
 from __future__ import annotations
 
-from .language import tr
+from .language import tr, menu
 
 import difflib
 import json
@@ -169,6 +169,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
     ]),
 ]
 # Flache Beschreibung für Autovervollständigung und /help (ein Eintrag pro Basisbefehl).
+COMMAND_GROUPS = menu(COMMAND_GROUPS)
 COMMANDS = {}
 for _grp, _items in COMMAND_GROUPS:
     for _name, _arg, _desc in _items:
@@ -264,11 +265,11 @@ class HeaderInfo(Static):
         r1.append(f" ◆ {m} ", style=f"bold {T.TEXT} on {T.DECK2}")
         if app.agent:
             caps = app.agent.capabilities
-            tags = [lbl for k, lbl in (("tools", "tools"), ("thinking", "denkt"), ("vision", "sieht")) if k in caps]
+            tags = [lbl for k, lbl in (("tools", "tools"), ("thinking", tr("denkt", "reasoning")), ("vision", tr("sieht", "vision"))) if k in caps]
             if tags:
                 r1.append(" " + " ".join(tags), style=T.DIM)
         r1.append("   ")
-        r1.append(" ☰ Menü ", style=f"bold {T.NIGHT} on {T.CYAN}")
+        r1.append(tr(" ☰ Menü ", " ☰ Menu "), style=f"bold {T.NIGHT} on {T.CYAN}")
         r1.append(" F1", style=T.DIM)
 
         # Zeile 2: Einstellungen als Schlüssel/Wert, Warnungen rechts
@@ -280,7 +281,7 @@ class HeaderInfo(Static):
         if c["auto_approve"]:
             r2.append(" YOLO ", style=f"bold {T.NIGHT} on {T.RED}")
             if w >= 100:
-                r2.append(" aktiv", style=T.RED)
+                r2.append(tr(" aktiv", " active"), style=T.RED)
         # Keep the permission warning and loop state visible even on narrow terminals.
         room = w - (r2.cell_len + 2 if r2 else 0)
         settings = [
@@ -299,7 +300,11 @@ class HeaderInfo(Static):
                 break
             settings = [entry for entry in settings if entry[0] != optional]
         for setting in settings:
-            kv(l2, *setting)
+            label, value, color = setting
+            if os.getenv("DGKN_LANG") == "en":
+                label = {"Kontext":"Context", "Denken":"Think"}.get(label,label)
+                value = {"an":"on","aus":"off","aktiv":"active","pausiert":"paused"}.get(value,value)
+            kv(l2, label, value, color)
         l2.truncate(max(0, room), overflow="ellipsis")
 
         # Zeile 3: Kontext-Füllstand, Tokens, Tempo · Pfad rechts
@@ -616,15 +621,15 @@ class TrustScreen(FitToWindow, ModalScreen[str]):
         with Vertical(id="trust-box", classes="danger" if warns else ""):
             t = Text()
             t.append("♞ ", style=f"bold {ACCENT}")
-            t.append("Vertraust du den Dateien in diesem Ordner?\n\n", style="bold white")
+            t.append(tr("Vertraust du den Dateien in diesem Ordner?\n\n", "Do you trust the files in this folder?\n\n"), style="bold white")
             t.append(str(self.path) + "\n\n", style=f"bold {ACCENT2}")
-            t.append("Wenn du vertraust, darf dgkn Code hier:\n", style="#cfcaf0")
-            t.append("  • Dateien lesen und durchsuchen (ohne Nachfrage)\n", style="#cfcaf0")
-            t.append("  • Dateien anlegen/ändern und Befehle ausführen (jeweils nach deiner Bestätigung)\n",
+            t.append(tr("Wenn du vertraust, darf dgkn Code hier:\n", "Trust grants DGKN Code the following access\n"), style="#cfcaf0")
+            t.append(tr("  • Dateien lesen und durchsuchen (ohne Nachfrage)\n", "  • Read and search files without prompting\n"), style="#cfcaf0")
+            t.append(tr("  • Dateien anlegen/ändern und Befehle ausführen (jeweils nach deiner Bestätigung)\n", "  • Create or edit files and run commands according to your approval settings\n"),
                      style="#cfcaf0")
-            t.append("  • Projekt-Anweisungen aus DGKN.md / AGENTS.md laden\n\n", style="#cfcaf0")
-            t.append("Fremde Dateien (Code, Kommentare, DGKN.md) können versteckte Anweisungen enthalten, die "
-                     "den Agenten manipulieren (Prompt-Injection). Vertraue nur Ordnern, deren Inhalt du kennst.",
+            t.append(tr("  • Projekt-Anweisungen aus DGKN.md / AGENTS.md laden\n\n", "  • Load project instructions from DGKN.md and AGENTS.md\n\n"), style="#cfcaf0")
+            t.append(tr("Fremde Dateien (Code, Kommentare, DGKN.md) können versteckte Anweisungen enthalten, die "
+                     "den Agenten manipulieren (Prompt-Injection). Vertraue nur Ordnern, deren Inhalt du kennst.", "Untrusted files can contain hidden instructions that manipulate the agent. Only trust folders you know."),
                      style=MUTED)
             with VerticalScroll(id="trust-body"):
                 yield Static(t)
@@ -634,9 +639,9 @@ class TrustScreen(FitToWindow, ModalScreen[str]):
                         w.append("\n⛔ " + x, style="bold #ff5470")
                     yield Static(w, id="trust-warn")
             with Horizontal(id="trust-buttons"):
-                yield Button("Ja, dauerhaft (J)", id="trust", variant="success")
-                yield Button("Nur diese Sitzung (S)", id="session", variant="primary")
-                yield Button("Nein, beenden (N)" if self.on_startup else "Nein, abbrechen (N)", id="no",
+                yield Button(tr("Ja, dauerhaft (J)", "Always trust (J)"), id="trust", variant="success")
+                yield Button(tr("Nur diese Sitzung (S)", "This session only (S)"), id="session", variant="primary")
+                yield Button(tr("Nein, beenden (N)", "No, exit (N)") if self.on_startup else tr("Nein, abbrechen (N)", "No, cancel (N)"), id="no",
                              variant="error")
 
     def on_mount(self) -> None:
@@ -662,7 +667,7 @@ class ProfileInput(ModalScreen[str | None]):
 
     def compose(self):
         with Vertical():
-            yield Static(Text(self.hint + " · Esc bricht ab"))
+            yield Static(Text(self.hint + tr(" · Esc bricht ab", " · Esc cancels")))
             yield Input(password=self.secret, select_on_focus=False)
 
     def on_input_submitted(self, event):
@@ -695,7 +700,7 @@ class ModelPicker(FitToWindow, ModalScreen[str | None]):
                 t.append_text(self.rows[m["name"]])
             opts.append(Option(t, id=m["name"]))
         with Vertical(id="picker"):
-            yield Static(Text(self.heading or "Modell wählen  (↑↓ + Enter = laden, Esc = abbrechen) – Bedarf bei empfohlenem Kontext",
+            yield Static(Text(self.heading or tr("Modell wählen  (↑↓ + Enter = laden, Esc = abbrechen) – Bedarf bei empfohlenem Kontext", "Choose a model  (↑↓ and Enter to load, Esc to cancel) – memory at recommended context"),
                               style=f"bold {ACCENT2}"))
             yield OptionList(*opts, id="picker-list")
 
@@ -755,7 +760,7 @@ class EffortPicker(FitToWindow, ModalScreen[str | None]):
                      style=MUTED)
             opts.append(Option(t, id=key))
         with Vertical(id="picker"):
-            yield Static(Text("Effort wählen  (↑↓ + Enter, Esc = abbrechen)", style=f"bold {ACCENT2}"))
+            yield Static(Text(tr("Effort wählen  (↑↓ + Enter, Esc = abbrechen)", "Choose reasoning effort (↑↓ and Enter, Esc to cancel)"), style=f"bold {ACCENT2}"))
             yield Static(Text(self.note, style=MUTED))
             yield OptionList(*opts, id="picker-list")
 
@@ -812,18 +817,18 @@ class SkillInstallScreen(FitToWindow, ModalScreen[bool]):
             for name in p.commands:
                 body.append("/ ", style=ACCENT2)
                 body.append(f"/{name}", style="bold white")
-                body.append("  Plugin-Befehl\n", style=MUTED)
+                body.append(tr("  Plugin-Befehl\n", "  Plugin command\n"), style=MUTED)
             for sk in p.skipped:
                 body.append(f"– übersprungen: {sk}\n", style=MUTED)
             with VerticalScroll(id="perm-body"):
                 yield Static(body)
-            yield Static(Text("Skills sind Anweisungen an das Modell. Ein bösartiger Skill könnte den Agenten zu "
+            yield Static(Text(tr("Skills sind Anweisungen an das Modell. Ein bösartiger Skill könnte den Agenten zu "
                               "schädlichen Aktionen verleiten – deine Bestätigungen für Schreiben/Shell bleiben aber "
-                              "aktiv. Installiere nur aus Quellen, denen du vertraust. Es wird nichts ausgeführt.",
+                              "aktiv. Installiere nur aus Quellen, denen du vertraust. Es wird nichts ausgeführt.", "Skills provide model instructions. Malicious instructions can lead to harmful actions. Check approval settings and install only from trusted sources. Installation runs no code."),
                               style="#cfcaf0"), id="perm-reasons")
             with Horizontal(id="perm-buttons"):
-                yield Button("Installieren (J)", id="yes", variant="success")
-                yield Button("Abbrechen (N)", id="no", variant="error")
+                yield Button(tr("Installieren (J)", "Install (J)"), id="yes", variant="success")
+                yield Button(tr("Abbrechen (N)", "Cancel (N)"), id="no", variant="error")
 
     def on_mount(self) -> None:
         # Vom Agenten vorgeschlagen: "Abbrechen" vorauswählen, damit ein versehentliches Enter nichts installiert
@@ -853,8 +858,8 @@ class CommandMenu(FitToWindow, ModalScreen[str | None]):
         self.query_one("#menu-filter", Input).focus()
 
     def compose_head(self) -> Text:
-        return Text.assemble(("♞ ", f"bold {ACCENT}"), ("dgkn Code – Befehle & Skills   ", "bold white"),
-                             ("tippen filtert · Enter: Befehl übernehmen / Skill an-aus · Esc", MUTED))
+        return Text.assemble(("♞ ", f"bold {ACCENT}"), (tr("dgkn Code – Befehle & Skills   ", "dgkn Code – Commands and skills   "), "bold white"),
+                             (tr("tippen filtert · Enter: Befehl übernehmen / Skill an-aus · Esc", "Type to filter · Enter selects command or toggles skill · Esc"), MUTED))
 
     def _skills(self) -> list:
         app = self.app
@@ -946,7 +951,7 @@ class ResumeScreen(ModalScreen[str]):
         with Vertical(id="resume-box"):
             t = Text()
             t.append("♞ ", style=f"bold {ACCENT}")
-            t.append("Frühere Sitzung in diesem Ordner gefunden\n\n", style="bold white")
+            t.append(tr("Frühere Sitzung in diesem Ordner gefunden\n\n", "Previous session found in this folder\n\n"), style="bold white")
             t.append("„" + m.get("title", "") + "“\n", style=f"bold {ACCENT2}")
             st = m.get("stats") or {}
             info = f"{m.get('turns', 0)} Aufgaben · "
@@ -954,12 +959,12 @@ class ResumeScreen(ModalScreen[str]):
                 info += f"↑{fmt_k(st.get('total_in', 0))} ↓{fmt_k(st.get('total_out', 0))} Tokens · "
             info += f"Modell {short_model(m.get('model', ''))}\n"
             t.append(info, style="#cfcaf0")
-            t.append("gespeichert " + str(m.get("saved", "")).replace("T", " ")[:16], style=MUTED)
+            t.append(tr("gespeichert ", "saved ") + str(m.get("saved", "")).replace("T", " ")[:16], style=MUTED)
             t.append("\n" + session.describe(m), style="#cfcaf0")
             yield Static(t)
             with Horizontal(id="resume-buttons"):
-                yield Button("Fortsetzen (J)", id="resume", variant="success")
-                yield Button("Neu beginnen (N)", id="new", variant="primary")
+                yield Button(tr("Fortsetzen (J)", "Resume (J)"), id="resume", variant="success")
+                yield Button(tr("Neu beginnen (N)", "Start fresh (N)"), id="new", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one("#resume", Button).focus()
@@ -986,13 +991,13 @@ class SkillActivateScreen(ModalScreen[bool]):
         with Vertical(id="activate-box"):
             t = Text()
             t.append("✦ ", style="bold #a77bff")
-            t.append("Skill für diese Aufgabe aktivieren?\n\n", style="bold white")
+            t.append(tr("Skill für diese Aufgabe aktivieren?\n\n", "Enable this skill for the task?\n\n"), style="bold white")
             t.append(self.skill_name + "\n", style=f"bold {ACCENT2}")
             t.append(" ".join(self.skill_desc.split())[:300], style="#cfcaf0")
-            t.append("\n\nSkills sind standardmäßig aus. Aktivieren gilt nur für diese Sitzung.", style=MUTED)
+            t.append(tr("\n\nSkills sind standardmäßig aus. Aktivieren gilt nur für diese Sitzung.", "\n\nSkills are off by default. This approval applies to the current session."), style=MUTED)
             yield Static(t)
             with Horizontal(id="activate-buttons"):
-                yield Button("Aktivieren & nutzen (Enter)", id="ok", variant="success")
+                yield Button(tr("Aktivieren & nutzen (Enter)", "Enable and use (Enter)"), id="ok", variant="success")
                 yield Button(tr("Nein (N)", "No (N)"), id="no", variant="error")
 
     def on_mount(self) -> None:
@@ -1260,14 +1265,20 @@ class DGKNApp(App):
             models = await self.client.list_models()
         except OllamaError as e:
             await self._add(Static(Text(f"✖ {e}"), classes="error"))
-            await self._add(Static(Text("Starte Ollama und dann /model, um es erneut zu versuchen."), classes="info"))
+            await self._add(Static(Text(tr("Starte Ollama und dann /model, um es erneut zu versuchen.", "Start Ollama and retry with /model.")), classes="info"))
             return
         names = [m["name"] for m in models]
         if not names:
-            await self._add(Static(Text("✖ Keine Ollama-Modelle installiert. Beispiel: ollama pull qwen2.5-coder:7b"),
+            await self._add(Static(Text(tr("✖ Keine Ollama-Modelle installiert. Beispiel: ollama pull qwen2.5-coder:7b", "✖ No models installed. Try ollama pull qwen2.5-coder:7b")),
                                    classes="error"))
             return
         model = self.cfg.get("model")
+        if model == "auto":
+            from .optimizer import choose
+            try:
+                model, _ = await choose(self.client, models, "agent")
+            except ValueError as exc:
+                return await self.error(str(exc))
         if model not in names:
             match = [n for n in names if model and model.lower() in n.lower()]
             model = match[0] if match else names[0]
@@ -1740,6 +1751,8 @@ class DGKNApp(App):
         params = f"ctx {fmt_ctx(c['num_ctx'])} · temp {c['temperature']} · think {'an' if c['think'] else 'aus'}"
         if self.agent and not self.agent.native_tools:
             params += tr(" · Nur Chat", " · Chat only")
+        if os.getenv("DGKN_LANG") == "en":
+            params = params.replace("think an", "think on").replace("think aus", "think off")
         await self._add(build_banner(short_model(c["model"]), params, short_path(self.ws.cwd, 70)))
 
     # ------------------------------------------------------------ Log-Helfer
@@ -1950,9 +1963,9 @@ class DGKNApp(App):
         root = self.ws.cwd
         options = [(str(i), a.command + " · " + a.description) for i, a in enumerate(choices)]
         if len(choices) == 1 and choices[0].hint and not choices[0].value and not choices[0].required:
-            options.append(("extra", "Angaben ergänzen · " + choices[0].hint))
-        options.append(("chat", "Als normale Nachricht an den Agenten senden"))
-        choice = await self.push_screen_wait(CommandPicker("Welche Aktion möchtest du? · Esc bricht ab", options))
+            options.append(("extra", tr("Angaben ergänzen · ", "Add details · ") + choices[0].hint))
+        options.append(("chat", tr("Als normale Nachricht an den Agenten senden", "Send a regular chat message")))
+        choice = await self.push_screen_wait(CommandPicker(tr("Welche Aktion möchtest du? · Esc bricht ab", "Choose an action · Esc cancels"), options))
         if choice is None or self.busy or root != self.ws.cwd or not self.ws.trusted:
             return
         if choice == "chat":

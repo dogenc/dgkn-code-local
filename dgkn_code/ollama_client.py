@@ -16,6 +16,7 @@ class Ollama:
     def __init__(self, host: str):
         self.host = host.rstrip("/")
         self._digests = {}
+        self._sources = {}
         self.compat = self.host.endswith("/v1")
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=10.0), trust_env=False)
 
@@ -38,8 +39,11 @@ class Ollama:
         if self.compat:
             return [{"name": item["id"], "size": 0} for item in (await self.compatible("models")).get("data", [])
                     if isinstance(item, dict) and isinstance(item.get("id"), str)]
+        from . import fleet
+        if len(fleet.hosts(self.host)) > 1:
+            return await fleet.discover(self)
         try:
-            r = await self.client.get(f"{self.host}/api/tags")
+            r = await self.client.get(f"{self.host}/api/tags", timeout=15)
         except httpx.HTTPError as e:
             raise OllamaError(f"Ollama nicht erreichbar unter {self.host} ({e.__class__.__name__}). Läuft 'ollama serve'?") from e
         r.raise_for_status()
@@ -50,7 +54,10 @@ class Ollama:
     async def show(self, model: str) -> dict:
         if self.compat:
             return {"capabilities": ["completion"], "details": {}, "model_info": {}}
-        r = await self.client.post(f"{self.host}/api/show", json={"model": model})
+        if self._sources:
+            from . import fleet
+            return await fleet.metadata(self, model)
+        r = await self.client.post(f"{self.host}/api/show", json={"model": model}, timeout=15)
         if r.status_code != 200:
             raise OllamaError(r.text)
         return r.json()

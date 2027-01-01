@@ -1,6 +1,8 @@
 """Mini-Dashboard oben: System (GPU/CPU/RAM live) + Kontext-Regler mit VRAM/RAM-Rechnung."""
 from __future__ import annotations
 
+from .language import tr
+
 from typing import TYPE_CHECKING
 
 from rich.text import Text
@@ -273,7 +275,7 @@ class Dashboard(Horizontal):
         ctx = preview_ctx or app.cfg["num_ctx"]
         if arch is None or app.hw_live is None:
             head.update(Text("Kontext  " + fmt_ctx(ctx), style=f"bold {T.SOFT}"))
-            info.update(Text("Bedarf wird berechnet, sobald das Modell bekannt ist …", style=T.DIM))
+            info.update(Text(tr("Bedarf wird berechnet, sobald das Modell bekannt ist …", "Waiting for model memory data …"), style=T.DIM))
             return
         usable = app.usable_vram()
         ram_avail = app.hw_live.ram_avail + app.ollama_ram  # was Ollama belegt, wird beim Neuladen frei
@@ -286,22 +288,22 @@ class Dashboard(Horizontal):
         col = LEVEL_COLOR[lv]
 
         h = Text(no_wrap=True, overflow="ellipsis")
-        h.append("Kontext ", style=f"bold {T.MUTED}")
+        h.append(tr("Kontext ", "Context "), style=f"bold {T.MUTED}")
         h.append(f"{fmt_ctx(ctx)}", style=f"bold {col}")
         h.append(f" ({ctx:,} Tokens)".replace(",", "."), style=MUTED)
         if preview_ctx and preview_ctx != app.cfg["num_ctx"]:
-            h.append("  ← loslassen zum Übernehmen", style="italic #ffc04d")
+            h.append(tr("  ← loslassen zum Übernehmen", "  ← release to apply"), style="italic #ffc04d")
         else:
-            h.append("  · Empfehlung ", style=MUTED)
+            h.append(tr("  · Empfehlung ", "  · Recommended "), style=MUTED)
             h.append(fmt_ctx(rec), style=f"bold {ACCENT2}")
-            h.append(f" · Modell max {fmt_ctx(arch.max_ctx) if arch.max_ctx else '?'}", style=MUTED)
+            h.append(tr(" · Modell max ", " · Model max ") + f"{fmt_ctx(arch.max_ctx) if arch.max_ctx else '?'}", style=MUTED)
         head.update(h)
 
         t = Text(no_wrap=True, overflow="ellipsis")
-        t.append("Bedarf ", style=f"bold {T.MUTED}")
+        t.append(tr("Bedarf ", "Memory "), style=f"bold {T.MUTED}")
         t.append(f"{gb(f['total'])} GB", style=f"bold {col}")
-        t.append(f" = Modell {gb(f['base'])} + KV-Cache {gb(f['kv'])}", style="#cfcaf0")
-        t.append("  ✓ geeicht" if f["calibrated"] else "  ≈ geschätzt", style="#3dffa8" if f["calibrated"] else MUTED)
+        t.append(tr(" = Modell ", " = Model ") + f"{gb(f['base'])} + KV-Cache {gb(f['kv'])}", style="#cfcaf0")
+        t.append(tr("  ✓ geeicht", "  ✓ calibrated") if f["calibrated"] else tr("  ≈ geschätzt", "  ≈ estimated"), style="#3dffa8" if f["calibrated"] else MUTED)
         kvpt = arch.kv_per_token * 2 / 1024
         hybrid = f", {arch.attn_layers}/{arch.total_layers} Attn" if arch.attn_layers < arch.total_layers else ""
         t.append(f"  · {kvpt:.0f} KB/Token{hybrid}", style=MUTED)
@@ -310,17 +312,17 @@ class Dashboard(Horizontal):
         t.append_text(bar(frac_gpu, 20, "#3dffa8"))
         t.append(f" {gb(f['gpu'])} GB VRAM", style="#3dffa8")
         if f["cpu"] > 0:
-            t.append(f"  +  {gb(f['cpu'])} GB auf CPU/RAM ({f['cpu_pct']:.0%})", style=col)
-        t.append(f"   nutzbar {gb(usable)} GB", style=MUTED)
+            t.append(f"  +  {gb(f['cpu'])} GB CPU/RAM ({f['cpu_pct']:.0%})", style=col)
+        t.append(tr("   nutzbar ", "   usable ") + f"{gb(usable)} GB", style=MUTED)
         t.append("\n")
         if lv == "gpu":
-            t.append("✓ passt komplett in die GPU – volle Geschwindigkeit", style="#3dffa8")
+            t.append(tr("✓ passt komplett in die GPU – volle Geschwindigkeit", "✓ Fits entirely in GPU memory"), style="#3dffa8")
         elif lv == "partial":
-            t.append(f"⚠ {f['cpu_pct']:.0%} läuft auf der CPU – etwas langsamer", style=col)
+            t.append(f"⚠ {f['cpu_pct']:.0%}" + tr(" läuft auf der CPU – etwas langsamer", " on CPU – reduced speed"), style=col)
         elif lv == "heavy":
-            t.append(f"⚠ {f['cpu_pct']:.0%} auf der CPU – deutlich langsamer", style=col)
+            t.append(f"⚠ {f['cpu_pct']:.0%}" + tr(" auf der CPU – deutlich langsamer", " on CPU – much slower"), style=col)
         else:
-            t.append("✖ passt nicht in VRAM + freien RAM – Laden kann fehlschlagen", style=col)
+            t.append(tr("✖ passt nicht in VRAM + freien RAM – Laden kann fehlschlagen", "✖ Exceeds VRAM and available RAM · loading may fail"), style=col)
         if not preview_ctx and ctx != rec and lv != "gpu":
             t.append(f"  · {why}", style=MUTED)
         info.update(t)

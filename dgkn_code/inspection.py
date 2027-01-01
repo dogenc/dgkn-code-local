@@ -1,6 +1,8 @@
 """Terminalansichten für Modellkontext und Ausführungsbelege."""
 from __future__ import annotations
 
+from .language import tr
+
 from collections import Counter
 
 from rich.text import Text
@@ -42,14 +44,14 @@ class ContextScreen(Inspector):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Static("Modellkontext  ·  Esc schließen", classes="inspect-title")
+            yield Static(tr("Modellkontext  ·  Esc schließen", "Model context · Esc to close"), classes="inspect-title")
             yield Static(id="totals")
             yield OptionList(id="entries")
             with VerticalScroll():
                 yield Static(id="detail")
             with Horizontal(classes="actions"):
-                yield Button("Merken", id="keep")
-                yield Button("Kürzung ansehen", id="trim")
+                yield Button(tr("Merken", "Keep"), id="keep")
+                yield Button(tr("Kürzung ansehen", "Preview trim"), id="trim")
 
     def on_mount(self) -> None:
         selected = next((i for i in reversed(range(len(self.entries))) if self.entries[i].tool), 0)
@@ -62,10 +64,10 @@ class ContextScreen(Inspector):
         for e in self.entries:
             totals[e.group] += len(e.text)
         used = self.agent.estimate_tokens()
-        summary = f"Geschätzt {used:,} / {self.agent.cfg['num_ctx']:,} Tokens\n".replace(",", ".")
+        summary = tr("Geschätzt ", "Estimated ") + f"{used:,} / {self.agent.cfg['num_ctx']:,} Tokens\n".replace(",", ".")
         summary += "  ·  ".join(f"{k} ≈{round(v / 3.5)}" for k, v in totals.items())
         if self.readonly:
-            summary += "\nMomentaufnahme während der Aufgabe"
+            summary += tr("\nMomentaufnahme während der Aufgabe", "\nSnapshot during the task")
         self.query_one("#totals", Static).update(Text(summary))
         listing = self.query_one(OptionList)
         listing.clear_options()
@@ -87,10 +89,10 @@ class ContextScreen(Inspector):
         e = self.entries[index]
         self.show_text(e.text)
         keep = self.query_one("#keep", Button)
-        keep.label = "Lösen" if e.kept else "Merken"
+        keep.label = tr("Lösen", "Unpin") if e.kept else tr("Merken", "Keep")
         keep.disabled = self.readonly or e.tool not in ("read_file", "run_shell")
         trim = self.query_one("#trim", Button)
-        trim.label = "Kürzung ansehen"
+        trim.label = tr("Kürzung ansehen", "Preview trim")
         trim.disabled = self.readonly or e.tool != "run_shell" or context_view.shortened(e.text) == e.text
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -110,7 +112,7 @@ class ContextScreen(Inspector):
                 self.preview_index = index
                 compact = context_view.shortened(e.text)
                 self.show_text(compact)
-                event.button.label = f"Übernehmen (−≈{round((len(e.text) - len(compact)) / 3.5)})"
+                event.button.label = tr("Übernehmen", "Apply") + f" (−≈{round((len(e.text) - len(compact)) / 3.5)})"
                 return
             if not context_view.trim_entry(self.agent.messages, e):
                 return
@@ -138,12 +140,12 @@ class ReportScreen(Inspector):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Static("Aufgabenergebnis  ·  Esc schließen", classes="inspect-title")
+            yield Static(tr("Aufgabenergebnis  ·  Esc schließen", "Task report · Esc to close"), classes="inspect-title")
             yield Static(Text(self.report.summary()))
             if self.items:
                 yield OptionList(*(Text(label) for label, _ in self.items))
             with VerticalScroll():
-                yield Static(Text(self.items[0][1] if self.items else "Keine Dateiänderungen oder Befehle erfasst."), id="detail")
+                yield Static(Text(self.items[0][1] if self.items else tr("Keine Dateiänderungen oder Befehle erfasst.", "No file changes or commands recorded.")), id="detail")
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
         self.show_text(self.items[event.option_index][1])

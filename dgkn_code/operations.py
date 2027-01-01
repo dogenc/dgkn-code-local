@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import sys
 import tempfile
 import time
 
@@ -149,22 +150,26 @@ async def benchmark(root, cfg, source):
     }
 
 
-async def soak(root, cfg, minutes, interval=30, coding=False):
+async def soak(root, cfg, minutes, interval=30, coding=False, endurance=False):
     if not 1 <= minutes <= 1440:
         raise ValueError("1–1440 minutes")
     start = time.monotonic()
     end = start + minutes * 60
-    total = failed = 0
+    total = failed = unavailable = 0
     samples = []
     coding_runs = 0
     process = psutil.Process()
     while time.monotonic() < end:
         ts = time.monotonic()
+        if endurance and end - ts < 15:
+            await asyncio.sleep(max(0, end - ts))
+            break
         total += 1
         passed = False
         tokens = 0
         try:
-            if coding and total % 10 == 1:
+            use_code = coding and total % 10 == 1 and (not endurance or end - ts > 180)
+            if use_code:
                 coding_runs += 1
                 check = await asyncio.wait_for(
                     benchmark(root, cfg, "local"), min(600, end - ts)
@@ -183,22 +188,40 @@ async def soak(root, cfg, minutes, interval=30, coding=False):
                 tokens = answer.get("output_tokens") or 0
                 passed = answer["answer"].strip() == str(total + 7)
         except terminal.ERRORS:
-            pass
+            unavailable += 1
         elapsed = time.monotonic() - ts
         failed += int(not passed)
         samples.append(elapsed)
         control.record(
-            "coding_probe" if coding and total % 10 == 1 else "probe",
+            "coding_probe" if use_code else "probe",
             "ok" if passed else "error",
             elapsed,
             tokens=tokens,
             rss=process.memory_info().rss,
         )
-        if failed == total == 3:
+        if endurance:
+            print(
+                json.dumps(
+                    dict(
+                        probe=total,
+                        elapsed=round(time.monotonic() - start),
+                        correct=passed,
+                        unavailable=unavailable,
+                        rss=process.memory_info().rss,
+                    )
+                ),
+                file=sys.stderr,
+                flush=True,
+            )
+        if (unavailable if endurance else failed) == total == 3:
             break
         await asyncio.sleep(max(0, min(interval, end - time.monotonic())))
     return {
-        "ok": failed == 0,
+        "ok": (unavailable == 0 and time.monotonic() - start >= minutes * 60)
+        if endurance
+        else failed == 0,
+        "unavailable": unavailable,
+        "correct": total - failed,
         "probes": total,
         "coding_runs": coding_runs,
         "failed": failed,
@@ -242,13 +265,17 @@ async def execute(args, root, cfg, confirm):
     if action in ("remember", "forget", "recall"):
         return control.memory(action, " ".join(args.value))
     if action in ("update", "rollback"):
+        if cfg.get("_managed") and getattr(args, "wheel", None):
+            raise PermissionError("System policy requires a GitHub release")
         return updater.install(
             action == "rollback", confirm, getattr(args, "wheel", None)
         )
     if action == "undo":
         return restore(root, confirm)
     if action == "soak":
-        return await soak(root, cfg, args.minutes, coding=args.coding)
+        return await soak(
+            root, cfg, args.minutes, coding=args.coding, endurance=args.endurance
+        )
     if action == "bench":
         return await benchmark(root, cfg, args.source)
     if action == "repair":
@@ -279,7 +306,7 @@ async def execute(args, root, cfg, confirm):
     return {"ok": True, "steps": out}
 
 
-def console():
+def console(machine=None):
     while True:
         en = os.getenv("DGKN_LANG") == "en"
         print(
@@ -300,7 +327,7 @@ def console():
             if words[0] == "help":
                 main(["--help"])
             elif words[0] in control.ROLES.get(control.role(), ()):
-                main(words)
+                main(words, machine=machine)
             else:
                 print("Unavailable command" if en else "Befehl nicht verfügbar")
         except SystemExit:
@@ -311,7 +338,7 @@ def console():
             return 0
 
 
-def main(argv):
+def main(argv, machine=None):
     language = os.getenv("DGKN_LANG", "de")
     parser = argparse.ArgumentParser(
         prog="dgkn --ops",
@@ -366,13 +393,17 @@ def main(argv):
     soak_parser = command("soak")
     soak_parser.add_argument("minutes", type=int)
     soak_parser.add_argument("--coding", action="store_true")
+    soak_parser.add_argument("--endurance", action="store_true")
     task = command("repair")
     task.add_argument("file")
     task.add_argument("goal", nargs="+")
     args = parser.parse_args(argv)
     if args.action == "console":
-        return console()
+        return console(machine)
     cfg = config.load()
+    if machine:
+        cfg["host"] = machine["host"]
+        cfg["_managed"] = True
     if args.model:
         cfg["model"] = args.model
 

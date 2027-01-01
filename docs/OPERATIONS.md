@@ -1,4 +1,4 @@
-# DGKN Code Local 2.5.0
+# DGKN Code Local 3.0.0
 
 ## Managed operations
 
@@ -45,7 +45,7 @@ Ohne Variable verwendet `--ops` developer. Eine explizite Rolle begrenzt den CLI
 
 ## Modellverteilung
 
-`DGKN_REPLICAS=http://127.0.0.1:11435,http://127.0.0.1:11436` ergänzt den primären Ollama-Server. `dgkn --ops nodes` zeigt den Bestand. Maximal acht lokale HTTP-Endpunkte inklusive primärem Server. Nur vertrauenswürdige Dienste oder selbst abgesicherte Tunnel verwenden. Gleicher Modellname und Digest sind erforderlich. Die Verteilung berücksichtigt aktive und bisherige Aufrufe im Prozess. Bei Verbindungsfehlern vor dem ersten Teilstück kann ein anderer Server übernehmen. Nach dem ersten Teilstück erfolgt kein erneuter Versand. Modellwahl und Metadaten benötigen weiterhin den primären Server. Keine Hochverfügbarkeitsgarantie.
+`DGKN_REPLICAS=http://127.0.0.1:11435,http://127.0.0.1:11436` ergänzt den primären Ollama-Server. `dgkn --ops nodes` zeigt den Bestand. Maximal acht lokale HTTP-Endpunkte inklusive primärem Server. Nur vertrauenswürdige Dienste oder selbst abgesicherte Tunnel verwenden. Gleicher Modellname und Digest sind erforderlich. Die Verteilung berücksichtigt aktive und bisherige Aufrufe im Prozess. Bei Verbindungsfehlern vor dem ersten Teilstück kann ein anderer Server übernehmen. Nach dem ersten Teilstück erfolgt kein erneuter Versand. Beim Kaltstart ohne Hauptserver muss die Modellprüfsumme vorher hinterlegt sein. Keine Hochverfügbarkeitsgarantie.
 
 ## Plugins und Vergleichstests
 
@@ -62,10 +62,46 @@ Für einen Vergleich jedem Agenten dieselben drei Aufgaben stellen. Pro Aufgabe 
 
 Der Dauertest akzeptiert 1 bis 1.440 Minuten. Er prüft Rechenantworten, wartet zwischen Durchläufen bis zu 30 Sekunden und bricht nach drei anfänglichen Fehlschlägen ab. Mit `--coding` startet er im ersten und danach in jedem zehnten Durchlauf die drei Codeaufgaben. Einzelmessungen bleiben im Protokoll. Prüfe am Ende Laufzeit, Fehler und 95. Perzentil. Ein eingerichteter Test belegt noch keinen erfolgreichen Langzeitbetrieb.
 
-## Updates und CI
+## Enterprise Edition
+
+### Systemrichtlinien
+
+Die optionale Richtlinie gilt vor der Auswahl der Oberfläche. Unbekannte Konten und ungültige Richtlinien stoppen den Start. Für einen Test mit echten Konten zuerst die eigene UID über `id -u` ermitteln. Die Zahlen im Beispiel durch die gewünschten UIDs ersetzen.
+
+```json
+{
+  "roles": {"1001":"viewer","1002":"developer","1003":"admin"},
+  "host": "http://127.0.0.1:11434",
+  "image": "dgkn-pytest:local"
+}
+```
+
+- **Linux und macOS** lesen `/etc/dgkn-code/policy.json`. Verzeichnis und Datei müssen root gehören und dürfen für Gruppe und andere nicht beschreibbar sein. Verwende etwa 0755 und 0644. Keine Symlinks im letzten Verzeichnis oder an der Datei.
+- **Windows** liest in der 64-Bit-Registrierung `HKLM\SOFTWARE\DGKN\Code` den Zeichenfolgenwert `Policy` mit dem JSON. Verwende statt UIDs kleingeschriebene Konten aus `whoami`, im JSON etwa `"firma\\anna"`. Nur Administratoren dürfen den Schlüssel schreiben.
+- Mit aktiver Richtlinie gilt nur der Betriebsmodus. Die Systemrolle, der Dienst und das Containerimage haben Vorrang. Benutzerdefinierte Replikate, eigene Release-Schlüssel und manuelle Wheel-Pfade sind ausgeschaltet. Daten liegen im jeweiligen Betriebssystemprofil. Prüfe jede Rolle mit `dgkn --ops status`.
+
+Die Richtlinie schützt den regulären CLI-Einstieg. Schütze Python, DGKN, PATH, die GitHub CLI, das Profil und Docker durch Betriebssystemrechte. Benutzer mit eigener Shell, Schreibzugriff auf die Installation oder direktem Docker-Zugriff können außerhalb von DGKN arbeiten. Trenne Konten, Projektordner und Berechtigungen im Betriebssystem. Die Richtlinie installiert keine neuen Benutzer und verändert keine bestehenden Zugriffsrechte.
+
+### Modellwahl und Ausfallbetrieb
+
+`dgkn -m auto` prüft bis zu 32 Modelle mit maximal vier gleichzeitigen Anfragen. Es berücksichtigt geladene Modelle, Fähigkeiten, Kontext und die Modellgröße im Verhältnis zum verfügbaren RAM. Für neue Modelle gelten 75 Prozent des freien RAM als Richtwert. Die klassische Agentensitzung benötigt Tool-Unterstützung. `dgkn --ops --model auto plan "Ziel"` bevorzugt Planungsmodelle. Bei unpassenden Modellen erhältst du eine Fehlermeldung. Die tatsächliche VRAM-Nutzung zeigt weiterhin das Dashboard.
+
+Bei frei konfigurierten Replikaten zeigt `dgkn --ops nodes` die verfügbaren Prüfsummen. Kopiere den vollständigen SHA-256-Wert des vertrauenswürdigen Originals. Setze `DGKN_MODEL_PINS` auf ein JSON-Objekt mit exaktem Modellnamen als Schlüssel und dem 64-stelligen Hexwert als Wert. Der Vergleich gilt im Replikatbetrieb. Ohne passenden Digest bricht der Kaltstart bei ausgefallenem Hauptserver ab. Bei einer gewollten Modellaktualisierung muss auch der hinterlegte Wert überprüft werden.
+
+### Sprache und Stabilität
+
+Mit `$env:DGKN_LANG="en"` in PowerShell oder `export DGKN_LANG=en` unter Linux und macOS startet die englische Oberfläche. `de` stellt Deutsch wieder her. Alle Menüeinträge, die CLI-Hilfe und wichtige Dialoge sind übersetzt. Einzelne Diagnosemeldungen und Spezialdialoge bleiben deutsch. Modellantworten und Werkzeugausgaben können andere Sprachen enthalten.
+
+`dgkn --ops --model qwen2.5-coder:1.5b soak 120 --coding --endurance` trennt Ausfälle von inhaltlich falschen Antworten. `ok` erfordert die geplante Laufzeit ohne Verbindungs- oder Modellfehler. Prüfe zusätzlich `correct`, `failed` und `coding_runs`. Laufzeitproben gehen als JSON-Zeilen an stderr. Der [GitHub-Test](https://github.com/dogenc/dgkn-code-local/actions/workflows/soak.yml) lädt öffentliche Images und das Modell vor dem Start. Er verwendet synthetische Aufgaben ohne privaten Projektcode. Die Messdaten liegen im Workflow-Artefakt `endurance`.
+
+### Offizielle Updates
+
+Die [Installationsanleitung](RELEASE.md) zeigt den einmaligen Umstieg von 2.5.0. Ab 3.0 prüft `dgkn --ops update` ohne eigenen Schlüssel den signierten GitHub-Herkunftsnachweis des Wheels mit `gh attestation verify`. Erforderlich sind eine aktuelle, angemeldete GitHub CLI, Netzwerkzugang, ein eigenes venv und die admin-Rolle. Geprüft werden Repository, Workflow, Release-Tag und GitHub-Runner. Schlägt die Prüfung fehl, stoppt die Installation. `rollback` prüft dieselbe Herkunft vor der Wiederherstellung aus dem Cache. Die öffentliche Signatur bestätigt die Herkunft des Builds. Sie bewertet weder die Softwarequalität noch die Python-Abhängigkeiten.
+
+### Eigener Signaturkanal und CI
 
 Nur in einem separaten, beschreibbaren venv verwenden. Der Herausgeber signiert ein gebautes Wheel offline mit `python scripts/sign_release.py PFAD_ZUM_WHEEL`. Dazu den privaten Ed25519-Schlüssel ausschließlich im Signierprozess als `DGKN_RELEASE_PRIVATE_KEY` bereitstellen (32 Rohbytes in Base64). Wheel, zugehörige Datei mit Endung `.whl.sig` und `wheel.txt` gehören zusammen in den GitHub-Release. Den öffentlichen Schlüssel über einen unabhängigen vertrauenswürdigen Kanal verteilen. Kein privater Schlüssel gehört ins Repository.
 
-Mit `DGKN_ROLE=admin` und geprüftem `DGKN_RELEASE_PUBLIC_KEY` installiert `dgkn --ops update PFAD_ZUM_WHEEL` ein neueres, verifiziertes Paket. Ohne Pfad verwendet DGKN den neuesten GitHub-Release. `update --auto` ist für einen ausdrücklich konfigurierten Zeitplan vorgesehen und überspringt die Bestätigung. Abhängigkeiten werden nicht aktualisiert. `rollback` benötigt die zuvor im selben Cache gespeicherte signierte Version und prüft sie erneut. Nach einem Update die CLI neu starten. Ohne eingerichteten Herausgeberschlüssel und signierte Assets gibt es keine automatischen offiziellen Updates.
+Mit `DGKN_ROLE=admin` und geprüftem `DGKN_RELEASE_PUBLIC_KEY` installiert `dgkn --ops update PFAD_ZUM_WHEEL` ein neueres, verifiziertes Paket. Ohne Pfad verwendet DGKN den neuesten GitHub-Release. `update --auto` ist für einen ausdrücklich konfigurierten Zeitplan vorgesehen und überspringt die Bestätigung. Abhängigkeiten werden nicht aktualisiert. `rollback` benötigt die zuvor im selben Cache gespeicherte signierte Version und prüft sie erneut. Nach einem Update die CLI neu starten. Dieser eigene Kanal benötigt für jede Version eine passende Signatur.
 
 Die Quality-Matrix sieht Python 3.10 und 3.12 auf Linux, Windows und macOS vor. Lokale Tests decken weder die anderen Betriebssysteme noch reale Geräte oder einen mehrstündigen Modelllauf ab.
