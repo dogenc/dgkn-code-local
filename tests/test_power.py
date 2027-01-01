@@ -1,12 +1,11 @@
 """Tests für die Fehler-Bremsen: tolerantes edit_file, Syntax-Check, erst-lesen-dann-ändern,
 <think>-Erkennung im Text und Qwen-XML-Tool-Calls."""
 import asyncio
-from pathlib import Path
 
 import pytest
 
 from dgkn_code import tools
-from dgkn_code.agent import Agent, ThinkSplitter
+from dgkn_code.agent import ThinkSplitter
 from dgkn_code.tools import _edit_apply, check_syntax
 
 from test_agent import FakeUI, call, make, say  # noqa: F401  (Fixture no_skills wird per conftest-Import aktiv)

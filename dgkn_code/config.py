@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 APP_NAME = "dgkn Code"
 
 CONFIG_DIR = Path.home() / ".dgkn"

@@ -35,11 +35,13 @@ def test_single_dashboard():
     key = sha256(cover.read_bytes()).hexdigest()[:12]
     assert readme.splitlines()[0].endswith(f"](docs/readme/cover.png?v={key})")
     assert readme.count("docs/readme/cover.png") == 1
-    assert readme.index("docs/readme/version.svg") < readme.index("docs/screenshots/main.png")
+    assert readme.index("docs/screenshots/main.png") < readme.index("docs/readme/version.svg")
     with Image.open(cover) as banner:
         assert banner.size == (1800, 510)
         banner.verify()
-    assert re.findall(r"\(docs/screenshots/([^?)]+)\?v=([^)]+)\)", readme) == [("main.png", VERSION)]
+    assert re.findall(r"\(docs/screenshots/([^?)]+)\?v=([^)]+)\)", readme) == [
+        ("dgkn-Code.gif", VERSION), ("main.png", VERSION)
+    ]
     with Image.open(shots / "main.png") as image:
         assert image.width >= 1800 and image.height >= 1200
         image.verify()
@@ -72,3 +74,31 @@ def test_distribution_identity():
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert license_text.startswith("DGKN Name Preservation License 1.0")
     assert '"dgkn-code"' in license_text and '"dgkn"' in license_text
+
+
+def test_silver_blue_brand_and_dashboard_colors():
+    from PIL import Image
+
+    # Both the installed portrait and the banner must stay free of the old magenta mane.
+    for name in ("dgkn_code/horse.png", "docs/readme/cover.png"):
+        with Image.open(ROOT / name) as artwork:
+            if name.endswith("horse.png"):
+                assert "A" in artwork.getbands() and artwork.getchannel("A").getextrema() == (0, 255)
+            pixels = artwork.convert("RGBA").getcolors(artwork.width * artwork.height)
+            pink = sum(n for n, (r, g, b, a) in pixels if a > 128 and r > 165 and g < 95 and b > 110)
+            assert pink < 50
+    # A NO_COLOR export can silently leave only the overlaid horse in color.
+    with Image.open(ROOT / "docs/screenshots/main.png") as screen:
+        colors = screen.convert("RGB").getcolors(screen.width * screen.height)
+        assert any(n > 1000 and rgb == (14, 12, 26) for n, rgb in colors)
+
+
+def test_demo_precedes_badges():
+    from PIL import Image
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    demo = "docs/screenshots/dgkn-Code.gif"
+    assert readme.index(demo) < readme.index("docs/readme/version.svg")
+    assert "scripted model responses" in readme
+    with Image.open(ROOT / demo) as gif:
+        assert gif.n_frames >= 5 and gif.info["loop"] == 0

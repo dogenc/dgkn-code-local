@@ -163,15 +163,15 @@ def _repair_old_text(text: str, old: str, new: str) -> tuple[str, str] | None:
     mitkopierte Zeilennummern ("12<Tab>code", "12| code") oder ein zusätzliches Leerzeichen vor jeder Zeile."""
     def strip_prefix(s: str) -> str | None:
         lines = s.split("\n")
-        if not all(LINE_PREFIX_RX.match(l) or not l.strip() for l in lines):
+        if not all(LINE_PREFIX_RX.match(line) or not line.strip() for line in lines):
             return None
-        return "\n".join(LINE_PREFIX_RX.sub("", l, count=1) for l in lines)
+        return "\n".join(LINE_PREFIX_RX.sub("", line, count=1) for line in lines)
 
     def strip_space(s: str) -> str | None:
         lines = s.split("\n")
-        if not all(l.startswith(" ") or not l.strip() for l in lines):
+        if not all(line.startswith(" ") or not line.strip() for line in lines):
             return None
-        return "\n".join(l[1:] if l.startswith(" ") else l for l in lines)
+        return "\n".join(line[1:] if line.startswith(" ") else line for line in lines)
 
     for fix in (strip_prefix, strip_space):
         o = fix(old)
@@ -200,8 +200,8 @@ def _fuzzy_lines(text: str, old: str, new: str) -> str | None:
         return None
     k = len(o)
     for key in (str.rstrip, str.strip):
-        want = [key(l) for l in o]
-        hits = [i for i in range(len(lines) - k + 1) if [key(l) for l in lines[i:i + k]] == want]
+        want = [key(line) for line in o]
+        hits = [i for i in range(len(lines) - k + 1) if [key(line) for line in lines[i:i + k]] == want]
         if len(hits) != 1:
             continue
         i = hits[0]
@@ -225,7 +225,7 @@ def _fuzzy_lines(text: str, old: str, new: str) -> str | None:
                 return add + line
             if any(shift(m).rstrip() != f.rstrip() for f, m in zip(window, o) if m.strip()):
                 continue  # Einrückung nicht gleichmäßig verschoben -> lieber Fehler als falsch einrücken
-            n = [shift(l) for l in n]
+            n = [shift(line) for line in n]
         return nl.join(lines[:i] + n + lines[i + k:])
     return None
 
@@ -233,15 +233,15 @@ def _fuzzy_lines(text: str, old: str, new: str) -> str | None:
 def _closest_hint(text: str, old: str) -> str:
     """Zeigt dem Modell die ähnlichste Stelle der Datei, damit es nicht blind erneut rät."""
     lines = text.splitlines()
-    o = [l for l in old.replace("\r\n", "\n").split("\n")]
+    o = old.replace("\r\n", "\n").split("\n")
     while o and not o[-1].strip():
         o.pop()
     if not o or len(lines) > 8000:
         return ""
-    k, target = len(o), "\n".join(l.strip() for l in o)
+    k, target = len(o), "\n".join(line.strip() for line in o)
     best, best_i = 0.0, -1
     for i in range(0, max(1, len(lines) - k + 1)):
-        cand = "\n".join(l.strip() for l in lines[i:i + k])
+        cand = "\n".join(line.strip() for line in lines[i:i + k])
         sm = difflib.SequenceMatcher(None, cand, target, autojunk=False)
         if sm.real_quick_ratio() <= best or sm.quick_ratio() <= best:
             continue
@@ -354,7 +354,7 @@ def _read_file(ws: Workspace, a: dict) -> str:
     limit = max(1, int(a.get("limit") or 400))
     chunk = lines[offset - 1: offset - 1 + limit]
     width = len(str(offset + len(chunk)))
-    out = "\n".join(f"{i:>{width}}\t{l}" for i, l in enumerate(chunk, start=offset))  # wie cat -n
+    out = "\n".join(f"{i:>{width}}\t{line}" for i, line in enumerate(chunk, start=offset))  # wie cat -n
     rest = len(lines) - (offset - 1 + len(chunk))
     if rest > 0:
         out += f"\n... ({rest} weitere Zeilen, offset={offset + len(chunk)} zum Weiterlesen)"
@@ -473,8 +473,8 @@ def _edit_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskRepo
     if diff and report is not None:
         change = {"path": _rel(ws, path), "diff": diff}
         report.changes.append(change)
-    added = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
-    removed = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
+    added = sum(1 for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++"))
+    removed = sum(1 for line in diff.splitlines() if line.startswith("-") and not line.startswith("---"))
     return (f"Bearbeitet: {_rel(ws, path)} (+{added} −{removed})" + _syntax_note(path, new, cfg, change)
             + _changed_snippet(new, text) + note)
 

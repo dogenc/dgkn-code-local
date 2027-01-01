@@ -1,7 +1,7 @@
-"""DGKN@Labs Farbsystem „Neon-Labor“.
+"""DGKN@Labs Farbsystem „Eisblau“.
 
 Jede Farbe hat eine Bedeutung – im Verlauf zeigt die farbige Leiste links, wer spricht und was passiert:
-  Cyan   = du (Eingabe, klickbare Dinge)        Pink   = der Agent (Antworten, Marke)
+  Cyan   = du (Eingabe, klickbare Dinge)        Silberblau = der Agent (Antworten, Marke)
   Violett= Gedanken                             Mint   = erfolgreich
   Amber  = läuft / Warnung                      Rot    = Fehler / Gefahr
 """
@@ -16,11 +16,11 @@ LINE2 = "#3a3460"      # stärkere Linie
 # Text
 TEXT = "#ece9ff"
 SOFT = "#cfcaf0"       # Werte, normaler Nebentext
-MUTED = "#8e89b5"      # Beschriftungen
-DIM = "#5d5885"        # Hinweise, Trenner
+MUTED = "#b2b6d2"      # Beschriftungen
+DIM = "#9599ba"        # Hinweise, Trenner
 
 # Rollen
-PINK = "#ff2bd6"       # Agent / Marke
+SILVER = "#b8dcff"       # Agent / Marke
 CYAN = "#22b8ff"       # du / interaktiv
 VIOLET = "#a77bff"     # Gedanken
 MINT = "#3dffa8"       # ok

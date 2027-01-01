@@ -37,7 +37,8 @@ from .inspection import ContextScreen, ResultLine
 from .report import TaskReport
 from .agent import Agent, Stats
 from . import theme as T
-from .banner import Image, ACCENT, ACCENT2, MUTED, build_banner, horse_portrait
+from .banner import Image, build_banner, horse_portrait
+from .theme import CYAN as ACCENT2, MUTED, SILVER as ACCENT
 from .ollama_client import Ollama, OllamaError
 
 # Befehle, nach Themen gruppiert – dient Hilfe, Menü (F1) und Autovervollständigung.
@@ -180,7 +181,7 @@ TOOL_ARG = {"read_file": "path", "write_file": "path", "edit_file": "path", "lis
             "glob": "pattern", "grep": "pattern", "run_shell": "command", "control_device": "action", "fetch_url": "url", "use_skill": "name",
             "windows_package": "package", "trash_path": "path",
             "find_skills": "query", "install_skill": "source"}
-EFFORT_STYLE = {"low": T.MUTED, "medium": T.SOFT, "high": T.AMBER, "max": f"bold {T.PINK}"}
+EFFORT_STYLE = {"low": T.MUTED, "medium": T.SOFT, "high": T.AMBER, "max": f"bold {T.SILVER}"}
 EFFORT_ALIAS = {"niedrig": "low", "l": "low", "mittel": "medium", "m": "medium", "normal": "medium",
                 "hoch": "high", "h": "high", "xhigh": "max", "maximal": "max", "ultra": "max"}
 SKILL_SUBCMDS = {"add", "install", "remove", "rm", "uninstall", "on", "off", "enable", "disable",
@@ -252,7 +253,7 @@ class HeaderInfo(Static):
         l1 = Text(no_wrap=True)
         l1.append("dgkn", style=f"bold {T.CYAN}")
         l1.append(" Code", style=f"bold {T.TEXT}")
-        l1.append(f"  v{config.VERSION}", style=f"bold {T.PINK}")
+        l1.append(f"  v{config.VERSION}", style=f"bold {T.SILVER}")
         r1 = Text(no_wrap=True)
         m = short_model(c.get("model", ""))
         room = max(12, w - l1.cell_len - 22)
@@ -270,21 +271,33 @@ class HeaderInfo(Static):
         # Zeile 2: Einstellungen als Schlüssel/Wert, Warnungen rechts
         l2 = Text(no_wrap=True)
         think_on = c["think"] and (app.agent is None or app.agent.can_think)
-        kv(l2, "Kontext", fmt_ctx(c["num_ctx"]))
-        kv(l2, "Temp", str(c["temperature"]))
-        kv(l2, "Denken", "an" if think_on else "aus", T.MINT if think_on else T.MUTED)
         eff = c.get("effort", "medium")
-        kv(l2, "Effort", eff, EFFORT_STYLE.get(eff, T.SOFT))
         state = app.loop_status
-        kv(l2, "Loop", state, T.MINT if state == "aktiv" else T.MUTED)
-        if app.agent:
-            n = len(app.agent.active_skills())
-            if n:
-                kv(l2, "Skills", str(n), T.VIOLET)
         r2 = Text(no_wrap=True)
         if c["auto_approve"]:
             r2.append(" YOLO ", style=f"bold {T.NIGHT} on {T.RED}")
-            r2.append(" fragt nicht nach", style=T.RED)
+            if w >= 100:
+                r2.append(" aktiv", style=T.RED)
+        # Keep the permission warning and loop state visible even on narrow terminals.
+        room = w - (r2.cell_len + 2 if r2 else 0)
+        settings = [
+            ("Kontext", fmt_ctx(c["num_ctx"]), T.SOFT),
+            ("Temp", str(c["temperature"]), T.SOFT),
+            ("Denken", "an" if think_on else "aus", T.MINT if think_on else T.MUTED),
+            ("Effort", eff, EFFORT_STYLE.get(eff, T.SOFT)),
+            ("Loop", state, T.MINT if state == "aktiv" else T.MUTED),
+        ]
+        if app.agent:
+            n = len(app.agent.active_skills())
+            if n:
+                settings.append(("Skills", str(n), T.VIOLET))
+        for optional in ("Skills", "Temp", "Denken", "Kontext", "Effort"):
+            if sum(len(k) + len(v) + 4 for k, v, _ in settings) - 3 <= room:
+                break
+            settings = [entry for entry in settings if entry[0] != optional]
+        for setting in settings:
+            kv(l2, *setting)
+        l2.truncate(max(0, room), overflow="ellipsis")
 
         # Zeile 3: Kontext-Füllstand, Tokens, Tempo · Pfad rechts
         l3 = Text(no_wrap=True)
@@ -315,6 +328,8 @@ class HeaderInfo(Static):
 
         out = []
         for left, right in ((l1, r1), (l2, r2), (l3, r3)):
+            if right is r3 and not app.ws.trusted:
+                left.truncate(max(0, w - 19), overflow="ellipsis")
             left.truncate(w, overflow="ellipsis")
             available = max(0, w - left.cell_len - 2)
             right.truncate(available, overflow="ellipsis" if available else "crop")
@@ -353,7 +368,10 @@ class PromptInput(Input):
     def remember(self, line: str) -> None:
         if line and (not self.history or self.history[-1] != line):
             self.history.append(line)
-            config.append_history(line)
+            try:
+                config.append_history(line)
+            except OSError:
+                self.notify("Eingabeverlauf nur in dieser Sitzung verfügbar.", severity="warning")
         self.hidx = None
 
 
@@ -1003,11 +1021,11 @@ class DGKNApp(App):
     .banner {{ height: auto; margin-top: 1; padding: 1 2; border: round {T.LINE2}; align-vertical: middle; }}
     .banner-horse {{ height: 9; width: auto; max-width: 35%; margin-right: 2; }}
     .banner-info {{ height: auto; width: 1fr; }}
-    /* Verlauf: farbige Leiste links = Rolle (cyan du · violett Gedanken · Tool-Status · pink Agent) */
+    /* Verlauf: farbige Leiste links = Rolle (cyan du · violett Gedanken · Tool-Status · silberblau Agent) */
     .user {{ margin: 1 0 0 0; padding: 0 1; background: {T.DECK2}; color: {T.TEXT}; border-left: outer {T.CYAN}; }}
     .info {{ margin: 1 0 0 0; padding: 0 1; color: {T.MUTED}; border-left: blank; }}
     .error {{ margin: 1 0 0 0; padding: 0 1; color: {T.RED}; border-left: outer {T.RED}; background: {T.DIFF_DEL_BG}; }}
-    Markdown {{ margin: 1 0 0 0; padding: 0 1 0 1; background: transparent; border-left: outer {T.PINK}; }}
+    Markdown {{ margin: 1 0 0 0; padding: 0 1 0 1; background: transparent; border-left: outer {T.SILVER}; }}
     .think {{ margin: 1 0 0 0; padding: 0; border: none; border-left: dashed {T.VIOLET} 70%; background: transparent; }}
     .think > Contents {{ padding: 0 1 0 1; }}
     .think Static {{ color: #8a84b8; text-style: italic; padding: 0; }}
@@ -1747,7 +1765,7 @@ class DGKNApp(App):
         if self.busy:
             frame = SPINNER[int(time.monotonic() * 10) % len(SPINNER)]
             el = int(time.monotonic() - self.busy_since)
-            t.append(f"{frame} ", style=f"bold {T.PINK}")
+            t.append(f"{frame} ", style=f"bold {T.SILVER}")
             t.append(f"{self.phase} …", style=f"bold {T.TEXT}")
             t.append(f"  {el}s     ", style=T.MUTED)
             key(t, "Esc", "stoppen")

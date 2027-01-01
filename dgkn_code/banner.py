@@ -13,7 +13,6 @@ from textual_image.widget import HalfcellImage, Image as AutoImage
 
 from . import theme as T
 from .config import VERSION
-from .theme import CYAN as ACCENT2, MUTED, PINK as ACCENT
 
 
 # Das Pferd auch ohne Grafikprotokoll in Farbe anzeigen.
@@ -33,7 +32,7 @@ def build_banner(model: str = "", params: str = "", cwd: str = "") -> Horizontal
     info = Text()
     info.append("dgkn", style=f"bold {T.CYAN}")
     info.append(" Code", style=f"bold {T.TEXT}")
-    info.append(f"  v{VERSION}", style=f"bold {T.PINK}")
+    info.append(f"  v{VERSION}", style=f"bold {T.SILVER}")
     info.append("\nDein Coding-Agent, läuft komplett lokal auf Ollama.\n\n", style=T.MUTED)
     for label, val in (("Modell", model), ("Setup", params), ("Ordner", cwd)):
         if val:

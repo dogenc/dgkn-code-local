@@ -1,7 +1,6 @@
 """User-directed radio operations. Keep pairing codes and network keys out of tool calls."""
 from __future__ import annotations
 
-import asyncio
 import importlib.util
 import ipaddress
 import json

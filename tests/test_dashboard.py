@@ -71,3 +71,44 @@ def test_continuous_default_and_saved_choice(tmp_path, monkeypatch):
             assert not config.load()["auto_approve"]
 
     asyncio.run(check())
+
+
+def test_narrow_header_retains_warnings(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "load", lambda: dict(config.DEFAULTS, auto_approve=True))
+    monkeypatch.setattr(skills, "begin_session", lambda **kw: None)
+    app = DGKNApp(tmp_path, no_intro=True)
+    monkeypatch.setattr(app, "_after_intro", lambda _: None)
+    monkeypatch.setattr(app, "detect_hardware", lambda: None)
+    monkeypatch.setattr(app, "_poll_tick", lambda: None)
+    app.ws.trusted = False
+
+    async def check():
+        async with app.run_test(size=(120, 40)) as pilot:
+            for width in (120, 100, 80, 60, 45, 32):
+                await pilot.resize_terminal(width, 30)
+                await pilot.pause()
+                rows = app.topbar.render().plain.splitlines()
+                assert "YOLO" in rows[1] and "Loop pausiert" in rows[1]
+                assert "nicht vertraut" in rows[2]
+                if width >= 100:
+                    assert "Effort" in rows[1]
+            app.cfg["auto_approve"] = False
+            assert "YOLO" not in app.topbar.render().plain
+
+    asyncio.run(check())
+
+
+def test_read_only_history_keeps_prompt_usable(monkeypatch):
+    from dgkn_code.app import PromptInput
+
+    monkeypatch.setattr(config, "load_history", lambda: [])
+    monkeypatch.setattr(config, "append_history", lambda line: invalid_write())
+    def invalid_write():
+        raise PermissionError("read only")
+
+    prompt = PromptInput()
+    warnings = []
+    monkeypatch.setattr(prompt, "notify", lambda text, **kw: warnings.append(text))
+    prompt.remember("hello")
+    assert prompt.history == ["hello"] and warnings

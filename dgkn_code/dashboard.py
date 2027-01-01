@@ -13,7 +13,7 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from . import theme as T
-from .banner import ACCENT, ACCENT2, MUTED
+from .theme import CYAN as ACCENT2, MUTED
 from .estimate import GB
 
 if TYPE_CHECKING:

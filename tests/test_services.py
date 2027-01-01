@@ -1,11 +1,10 @@
 import asyncio
-import json
 from pathlib import Path
 import subprocess
 
 import pytest
 
-from dgkn_code import config, connectors, jobs, knowledge, links, publish, routing, security, services, skills, terminal, tools
+from dgkn_code import config, connectors, knowledge, links, publish, routing, security, services, skills, terminal, tools
 from dgkn_code.app import DGKNApp, ModelPicker
 from dgkn_code.report import TaskReport
 

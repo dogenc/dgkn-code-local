@@ -1,7 +1,48 @@
-![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
+![dgkn Code Local – Local coding agent for Ollama](docs/readme/cover.png?v=b2c116895b05)
+
+**An Ollama coding agent for your terminal.** Review the diff before a local model edits your files, approve the test command, then check the result alongside live RAM and VRAM usage.
+
+[Quick start](#quick-start) · [Hardware dashboard](#hardware-dashboard) · [Deutsche Anleitung](#installation) · [License](LICENSE)
+
+![DGKN edits a VAT calculation, asks for approval and runs three tests](docs/screenshots/dgkn-Code.gif?v=2.4.1)
+
+*Recorded in DGKN's terminal UI with scripted model responses. The file edit and pytest run are real. The interface is currently in German.*
+
+## Quick start
+
+On Windows 10 or 11, install [Ollama](https://ollama.com/download), Git and Python 3.10+.
+With Ollama running, open PowerShell in a folder where you keep your projects.
+
+```powershell
+ollama pull qwen2.5-coder:7b
+git clone https://github.com/dogenc/dgkn-code-local.git
+cd dgkn-code-local
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\dgkn.exe -m qwen2.5-coder:7b
+```
+
+Try **“Explain how this project handles file edits.”** Use `/caps` to check model capabilities.
+Editing requires native tool calling. Press **F3** to inspect context or **F4** to review changes and test output.
+
+For longer tasks, DGKN summarizes earlier work and can continue across step limits.
+Press **Esc** to stop. Local inference needs no cloud API key. Remote models, web tools and connected services can send data off your machine.
+
+## Hardware dashboard
+
+Press **F2** to see how much memory the model and context are expected to use.
+Live NVIDIA metrics require `nvidia-smi`. The screenshot below uses sample hardware and model data.
+
+
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.4.1)
+
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.4.1. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+
+<details>
+<summary>Explore all integrations and tools · Alle Funktionen und Logos</summary>
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=2663bc3a1e9e" height="24" alt="Version 2.4.0">
+  <img src="docs/readme/version.svg?v=ae02fb7f1843" height="24" alt="Version 2.4.1">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -70,9 +111,11 @@
   <a href="#android-update-per-adb-sideload"><img src="docs/readme/ota.svg?v=0a43b75eb018" height="24" alt="OTA"></a>
   <a href="#ios-forensik"><img src="docs/readme/ios.svg?v=0efe9b13581c" height="24" alt="iOS"></a>
   <a href="#ios-forensik"><img src="docs/readme/forensik.svg?v=0841f185af7e" height="24" alt="Forensik"></a>
-  <a href="#auto-lesen"><img src="docs/readme/auto.svg?v=1175334cebf7" height="24" alt="Auto"></a>
+  <a href="#auto-lesen"><img src="docs/readme/auto.svg?v=fe8280db12b3" height="24" alt="Auto"></a>
   <a href="#passive-live-werte"><img src="docs/readme/obd.svg?v=fd5928896846" height="24" alt="OBD"></a>
 </p>
+
+</details>
 
 <p align="center">
   <a href="#highlights"><strong>Alle Funktionen</strong></a> &nbsp;·&nbsp;
@@ -85,15 +128,13 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.4.0)
-
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.4.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
-
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.4.0** · [Funktionen direkt im Chat aufrufen](#befehle-in-normaler-sprache)
+**Neu in v2.4.1** · [Silberblaue Mähne und kompakte Statusanzeige](#kopfzeile-und-intro)
+
+**Seit v2.4.0** · [Funktionen direkt im Chat aufrufen](#befehle-in-normaler-sprache)
 
 **Seit v2.3.1** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
 
@@ -1339,7 +1380,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.4.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.4.1`.
 
 ## Start
 
@@ -2063,11 +2104,14 @@ Schreiben, Bearbeiten und Shell fragen vorher mit Diff-Vorschau nach (`J` Ja, `A
 
 ## Kopfzeile und Intro
 
-Oben links erscheint das Pferdeporträt mit pinker Mähne und cyanblauem Seitenlicht.
-Terminals ohne Grafikprotokoll zeigen eine farbige Blockgrafik.
+Das Pferdeporträt hat eine anthrazitfarbene Mähne mit silberblauen Strähnen und cyanblauem Seitenlicht.
+Ab 60 Spalten und 22 Zeilen erscheint es auch links in der Kopfzeile.
+Terminals ohne Grafikprotokoll zeigen eine Blockgrafik. Falls die Oberfläche grau erscheint,
+prüfe die Farbeinstellungen des Terminals und die Umgebungsvariable `NO_COLOR`.
 Rechts daneben stehen drei Zeilen mit
-Name, Version und Modell · Parameter, Thinking, Effort und Anzahl aktiver Skills · Kontext-Füllstand, Tokens,
-Tempo und Pfad. `/logo` zeigt das große Pferd.
+Name, Version und Modell · Parameter, Thinking, Effort, Loop und Anzahl aktiver Skills · Kontext-Füllstand, Tokens,
+Tempo und Pfad. Bei wenig Platz haben der Loop-Status und die YOLO-Warnung Vorrang.
+Mit `/logo` öffnest du die große Ansicht. Das Bild erscheint dort ab 60 Spalten.
 
 Beim Start entsteht der Schriftzug **dgkn Code** aus blauem Matrix-Regen. Das Intro dauert vier
 Sekunden. Eine Taste oder ein Klick überspringt es. Mit `/intro zeigen` lässt es sich erneut abspielen.

@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from dgkn_code import config, devices, electronics, intent, links, obd, tools
+from dgkn_code import config, devices, intent, links, obd, tools
 from dgkn_code.agent import Agent
 
 

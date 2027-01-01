@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="61" height="24" viewBox="0 0 61 24" role="img" aria-label="Auto">
   <title>Auto</title>
-  <rect x=".5" y=".5" width="60" height="23" rx="6" fill="#182438" stroke="#f2a4d8" stroke-opacity=".58"/>
-  <g transform="translate(3.5 3) scale(.75)"><g stroke="#f2a4d8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <rect x=".5" y=".5" width="60" height="23" rx="6" fill="#182438" stroke="#b8dcff" stroke-opacity=".58"/>
+  <g transform="translate(3.5 3) scale(.75)"><g stroke="#b8dcff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
     <path d="m7 11 2-4a2 2 0 0 1 1.8-1h6.4A2 2 0 0 1 19 7l2 4m-14 0h14l1.5 2v4h-17v-4zM7 17v2h2v-2m10 0v2h2v-2M8 14h2m8 0h2M5 10h1m16 0h1"/>
   </g></g>
-  <text x="26" y="16" fill="#f2a4d8" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold">Auto</text>
+  <text x="26" y="16" fill="#b8dcff" font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold">Auto</text>
 </svg>

@@ -338,7 +338,7 @@ def system_section(skills: list[Skill]) -> str:
         if len(d) > DESC_CHARS:
             d = d[:DESC_CHARS - 1] + "…"
         status = "active" if s.enabled else "ask to activate"
-        tag = f" (project)" if s.pack == "projekt" else ""
+        tag = " (project)" if s.pack == "projekt" else ""
         lines.append(f"- {s.name}{tag} [{status}]: {d}")
     lines += ["", TOOL_MAPPING]
     for s in skills:
