@@ -62,10 +62,10 @@ def test_blue_wordmark_stays_lit_at_four_second_cut():
 class Host(App):
     def __init__(self):
         super().__init__()
-        self.closed = False
+        self.closed = asyncio.Event()
 
     def on_mount(self):
-        self.push_screen(IntroScreen(), lambda _r: setattr(self, "closed", True))
+        self.push_screen(IntroScreen(), lambda _r: self.closed.set())
 
 
 def test_key_skips_intro():
@@ -75,8 +75,7 @@ def test_key_skips_intro():
             await pilot.pause(0.2)
             assert isinstance(app.screen, IntroScreen)
             await pilot.press("space")
-            await pilot.pause(0.1)
-            return app.closed
+            return await asyncio.wait_for(app.closed.wait(), 3)
     assert asyncio.run(run())
 
 
@@ -85,7 +84,6 @@ def test_intro_ends_by_itself(monkeypatch):
 
     async def run():
         app = Host()
-        async with app.run_test(size=(100, 30)) as pilot:
-            await pilot.pause(0.6)
-            return app.closed
+        async with app.run_test(size=(100, 30)):
+            return await asyncio.wait_for(app.closed.wait(), 3)
     assert asyncio.run(run())

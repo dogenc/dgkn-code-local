@@ -113,6 +113,10 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
 
     async def run():
         async with app.run_test(size=(96, 35)) as pilot:
+            async def until(predicate):
+                while not predicate():
+                    await pilot.pause(0.02)
+
             await app.run_agent("Repariere calc").wait()
             await pilot.press("f4")
             assert isinstance(app.screen, ReportScreen)
@@ -127,13 +131,16 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
             assert any(e.group == "Projektregeln" and "Project rules" in e.text for e in screen.entries)
             selected = next(i for i, e in enumerate(screen.entries) if e.text == LOG)
             screen.query_one(OptionList).highlighted = selected
-            await pilot.pause()
-            await pilot.click("#trim")
+            trim = screen.query_one("#trim", Button)
+            await asyncio.wait_for(until(lambda: not trim.disabled), 4)
+            assert await pilot.click("#trim")
+            await asyncio.wait_for(until(lambda: screen.preview), 4)
             assert "Übernehmen" in str(screen.query_one("#trim", Button).label)
-            await pilot.pause(screen.query_one("#trim", Button).active_effect_duration)
-            await pilot.click("#trim")
-            await pilot.pause()
-            await pilot.click("#keep")
+            await asyncio.wait_for(until(lambda: not trim.has_class("-active")), 4)
+            assert await pilot.click("#trim")
+            await asyncio.wait_for(until(lambda: screen.entries[selected].text != LOG), 4)
+            assert await pilot.click("#keep")
+            await asyncio.wait_for(until(lambda: screen.entries[selected].kept), 4)
             await pilot.press("escape")
             entry = next(e for e in context_view.entries(app.agent) if e.kept)
             assert "ValueError" in entry.text and len(entry.text) < len(LOG)
