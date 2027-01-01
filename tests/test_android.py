@@ -138,16 +138,24 @@ def test_chat(phone, monkeypatch, tmp_path):
 
     async def scenario():
         async with app.run_test(size=(110, 36)) as pilot:
+            async def wait_for_ui(predicate):
+                # Submission mounts the interpretation first. The worker starts later.
+                while not predicate():
+                    await pilot.pause(0.02)
+
+            await pilot.pause()
             app.prompt.value = "Android flashen"
             await pilot.press("enter")
+            await asyncio.wait_for(wait_for_ui(lambda: app.agent_worker is not None), 5)
             await app.agent_worker.wait()
             for key in ("escape", "enter"):
                 app.prompt.value = "Starte Android Forensik"
                 await pilot.press("enter")
-                assert isinstance(app.screen, CommandPicker)
+                await asyncio.wait_for(wait_for_ui(lambda: isinstance(app.screen, CommandPicker)), 5)
                 assert not phone.calls
+                worker = app.agent_worker
                 await pilot.press(key)
-                await app.agent_worker.wait()
+                await worker.wait()
             assert phone.calls and not phone.transfers
 
     asyncio.run(scenario())
