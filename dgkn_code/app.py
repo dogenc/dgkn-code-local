@@ -29,7 +29,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker
 
 from .job_view import JobScreen
-from . import delivery, lab, model_center
+from . import chat_actions, delivery, lab, model_center
 from . import android, android_sdk, fastboot, config, connectors, drafts, estimate, hw, intent, ios, ios_inventory, jobs, knowledge, links, publish, routing, security, services, session, skills, ssh_client, terminal, tools, vault, wireless
 from .dashboard import ClickLabel, CtxSlider, Dashboard
 from .intro import IntroScreen
@@ -1866,6 +1866,16 @@ class DGKNApp(App):
         text = event.value.strip()
         if not text:
             return
+        natural = self.cfg.get("nl_commands", True) and not text.startswith(("/", "!"))
+        if self.busy and natural and not intent.has_secret(text):
+            if re.fullmatch(r"(?:bitte )?(?:stopp|stoppe|beende) (?:den )?(?:aktuellen )?(?:agenten|auftrag|dauerlauf)[.!]?", text, re.I):
+                self.prompt.value = ""
+                self.action_stop()
+                return
+            choices = chat_actions.parse(text, chat_actions.catalog(COMMAND_GROUPS))
+            if len(choices) == 1 and re.fullmatch(r"/(?:jobs|(?:logs|stop) [0-9]+)", choices[0].command):
+                self.prompt.value = ""
+                return await self.handle_command(choices[0].command)
         if self.busy and text.split()[0].lower() not in ("/jobs", "/logs", "/stop"):
             self.notify("Der Agent arbeitet noch – Esc zum Stoppen.", severity="warning")
             return
@@ -1876,7 +1886,21 @@ class DGKNApp(App):
         if intent.has_secret(text):
             self.prompt.value = ""
             return await self.error("Mögliche Zugangsdaten blockiert. Nutze /login, SSH-Agent oder /vault.")
-        m = intent.match(text) if self.cfg.get("nl_commands", True) else None
+        m = intent.match(text) if natural else None
+        if natural and self.ws.trusted and (not m or m.command == "/yolo"):
+            actions = list(chat_actions.catalog(COMMAND_GROUPS))
+            if re.match(r"^(?:plugin|funktion|befehl) ", text, re.I):
+                actions.extend(chat_actions.Action(pc.name, pc.argument_hint, pc.description)
+                               for pc in skills.discover_commands() if "/" + pc.name.lower() not in COMMANDS and re.fullmatch(r"[a-z0-9_.:-]+", pc.name))
+            choices = chat_actions.parse(text, actions)
+            if choices:
+                m = chat_actions.direct(choices[0]) if len(choices) == 1 else None
+                if not m:
+                    self.prompt.value = ""
+                    self.choose_chat_action(text, choices)
+                    return
+            elif m and m.command == "/yolo":
+                m = intent.Match("/yolo on", "Automatische Freigabe einschalten", True)
         if (m.command if m else text).split()[0].lower() not in ("/android", "/ios", "/obd", "/call", "/learn", "/connect", "/vault", "/login", "/ssh", *wireless.USAGE, *lab.NAMES):
             self.prompt.remember(text)
         self.prompt.value = ""
@@ -1899,6 +1923,39 @@ class DGKNApp(App):
             self.log_view.anchor()
             self.log_view.scroll_end(animate=False)
             self.agent_worker = self.run_agent(text)
+
+    @work(exclusive=True, group="chat-actions")
+    async def choose_chat_action(self, text, choices):
+        root = self.ws.cwd
+        options = [(str(i), a.command + " · " + a.description) for i, a in enumerate(choices)]
+        if len(choices) == 1 and choices[0].hint and not choices[0].value and not choices[0].required:
+            options.append(("extra", "Angaben ergänzen · " + choices[0].hint))
+        options.append(("chat", "Als normale Nachricht an den Agenten senden"))
+        choice = await self.push_screen_wait(CommandPicker("Welche Aktion möchtest du? · Esc bricht ab", options))
+        if choice is None or self.busy or root != self.ws.cwd or not self.ws.trusted:
+            return
+        if choice == "chat":
+            if self.agent is None:
+                return await self.error("Kein Modell geladen.")
+            await self._add(self._user_widget(text))
+            self.agent_worker = self.run_agent(text)
+            return
+        action = choices[0 if choice == "extra" else int(choice)]
+        command = action.command
+        if action.required or choice == "extra":
+            value = await self.push_screen_wait(ProfileInput(
+                f"{action.description}\nBitte ergänzen · {action.hint}"))
+            if not value or not value.strip() or self.busy or root != self.ws.cwd or not self.ws.trusted:
+                return
+            if intent.has_secret(value) or not value.isprintable():
+                return await self.error("Eingabe blockiert. Keine Zugangsdaten oder Steuerzeichen eingeben.")
+            command += " " + value.strip()
+        if intent.has_secret(command):
+            return await self.error("Mögliche Zugangsdaten blockiert.")
+        if self.ws.link and self.ws.link.service == "obd" and re.search(
+                r"airbag|\bsrs\b|gurtstraffer|rückhaltesystem", command, re.I):
+            return await self.error("Rückhaltesysteme sind im Fahrzeugmodus gesperrt.")
+        await self._run_nl(text, intent.Match(command, action.description, confirm=action.required or choice == "extra"))
 
     async def _run_nl(self, text: str, m: "intent.Match") -> None:
         """Natürlichsprachigen Befehl ausführen (erkannt aus normalem Chat-Text)."""
@@ -3185,7 +3242,9 @@ class DGKNApp(App):
                             "„setz effort auf high“ und führe sie als Befehl aus." if c["nl_commands"] else
                             "Natürlichsprachige Befehle AUS – normaler Text geht immer an den Agenten.")
         elif cmd == "/yolo":
-            c["auto_approve"] = not c["auto_approve"]
+            if args and args not in (["on"], ["off"]):
+                return await self.error("YOLO · on oder off wählen.")
+            c["auto_approve"] = args == ["on"] if args else not c["auto_approve"]
             config.save(c)
             security.audit("yolo", enabled=c["auto_approve"], cwd=str(self.ws.cwd))
             if c["auto_approve"]:
@@ -3287,7 +3346,8 @@ class DGKNApp(App):
         elif cmd == "/usage":
             await self.show_usage()
         elif cmd in ("/dash", "/dashboard"):
-            self.action_toggle_dash()
+            if not args or (args == ["on"]) == self.dash.has_class("-off"):
+                self.action_toggle_dash()
         elif cmd == "/logo":
             await self.show_banner()
         else:

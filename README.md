@@ -1,7 +1,7 @@
 ![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=aea99477c0cc" height="24" alt="Version 2.3.1">
+  <img src="docs/readme/version.svg?v=2663bc3a1e9e" height="24" alt="Version 2.4.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -85,15 +85,17 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.3.1)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.4.0)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.3.1. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.4.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.3.1** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
+**Neu in v2.4.0** · [Funktionen direkt im Chat aufrufen](#befehle-in-normaler-sprache)
+
+**Seit v2.3.1** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
 
 **Seit v2.2.0** · [Dateiprüfung und Vorschau](#dateien-und-ergebnisse-prüfen) · [DGKNuse 2.0](#bildschirm-kamera-und-desktop)
 
@@ -1337,7 +1339,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.3.1`.
+Die Versionsabfrage zeigt `dgkn Code v2.4.0`.
 
 ## Start
 
@@ -2117,7 +2119,49 @@ vorausgewählte Option – bei heiklen Aktionen ist das bewusst „Nein“/„Ab
 
 ## Befehle in normaler Sprache
 
-Du musst dir keine Slash-Befehle merken. DGKN erkennt eindeutige Steuersätze im Chat und führt sie als Befehl aus:
+Schreib deinen Wunsch direkt in den Chat. In einem vertrauten Projekt durchsucht
+DGKN lokal die Einträge des F1-Menüs. Die Erkennung selbst braucht kein Modell.
+Die gewählte Funktion kann weiterhin ein passendes Modell, eine Verbindung
+oder zusätzliche Programme benötigen.
+
+| So kannst du es sagen | Was DGKN anbietet oder anzeigt |
+|---|---|
+| „Schalte den Dauerlauf aus“ | Normales Schrittlimit wiederherstellen |
+| „Zeig mir den Speicherverbrauch“ | Erfasste Projektdateien, Cache und Suchindex |
+| „Leere den Cache“ | Vorschau-Cache nach Freigabe bereinigen |
+| „Welche Geräte sind angeschlossen?“ | Geräteübersicht |
+| „Ich möchte GitHub verbinden“ | Verbindung über die GitHub-CLI prüfen |
+| „Erstelle einen Branch Feature/Ticket“ | Branch mit dem angegebenen Namen vorbereiten |
+| „Welches Modell eignet sich zum Programmieren?“ | Lokale Modellberatung für Code |
+| „Öffne Bericht.pdf“ | Dokumentvorschau im Terminal |
+| „Starte Agentenarbeit“ | Datei und Ziel ergänzen, anschließend Modelle auswählen |
+| „Starte den Debugger“ | Python-Datei und Haltepunkt angeben, etwa `main.py:42` |
+| „Zeige mir die Testabdeckung“ | Testlauf mit Abdeckungsmessung auswählen |
+| „Zeig mir die offenen Fenster“ | Fenster über DGKNuse auflisten |
+| „Was hast du geändert?“ | Ergebnisansicht öffnen |
+| „Wo haben wir aufgehört?“ | Gespeicherten Arbeitsstand anzeigen |
+
+**Wenn dir der Name fehlt**, probiere „Funktion für Modellverwaltung“ oder
+„Funktion prüfen“. Die Suche nutzt deutsche Bezeichnungen, Befehlsnamen und
+Menübeschreibungen. Bei mehreren Treffern wählst du eine Aktion aus. Du kannst
+auch mit **Esc** abbrechen oder den Satz als normale Nachricht an den Agenten
+schicken. Für Plugins gibt es „Plugin NAME“.
+
+**Alle 145 eingebauten Hauptbefehle** lassen sich auch mit „Funktion NAME“
+ohne Schrägstrich ansprechen. Mit „Funktion Planung: Neue API“ übergibst du
+gleich ein Ziel. Bei fehlenden Pflichtangaben zeigt DGKN das benötigte Format.
+Bei komplexen Aktionen können mehrere Werte in einer Zeile nötig sein.
+Prüfe vor der Bestätigung den vorbereiteten Befehl. Die Freigaben der jeweiligen
+Funktion gelten weiterhin.
+
+Die Erkennung arbeitet mit Sprachmustern und einer lokalen Textsuche. Freie
+Formulierungen können unentdeckt bleiben. Normale Coding-Aufträge wie
+„Baue ein Dashboard in meine App“ gehen weiterhin an den Agenten.
+Während einer laufenden Aufgabe kannst du „Stoppe den aktuellen Auftrag“,
+„Zeig mir die Jobs“ oder „Zeig mir die Logs von Job 3“ schreiben.
+Mit `/nl aus` deaktivierst du die Erkennung und mit `/nl an` aktivierst du sie wieder.
+
+Weitere Beispiele für bestehende Kurzformen
 
 - „Starte OBD Commander“ → `/obd` für Messberichte und passive Motorwerte
 - „Starte iOS-Forensik“ oder „Lies mein iPhone aus“ → `/ios` mit Auswahl vor dem Lesen
