@@ -36,9 +36,31 @@ class TaskReport:
         self.commands.append(dict(command=command, output=output, test=test, state=state,
                                   revision=len(self.changes)))
 
+    def verify_files(self, root):
+        import hashlib
+        from .history import check_path
+        for change in {c["path"]:c for c in self.changes}.values():
+            if not change.get("digest"):
+                continue
+            path = root / change["path"]
+            try:
+                check_path(root,path)
+                with path.open("rb") as stream:
+                    actual = hashlib.sha256(stream.read(2_000_001)).hexdigest()
+                change["current"] = path.stat().st_size <= 2_000_000 and actual == change["digest"]
+            except (OSError,ValueError,RuntimeError):
+                change["current"] = False
+
     def summary(self) -> str:
         files = len({c["path"] for c in self.changes})
         parts = [f"{files} {'Datei' if files == 1 else 'Dateien'} per Dateiwerkzeug geändert"]
+        latest = {c["path"]:c for c in self.changes}.values()
+        if any(c.get("current") is False for c in latest):
+            return " · ".join(parts + ["Dateistand abweichend oder unprüfbar", "Tests offen"])
+        if any(c.get("syntax") == "Fehler" for c in latest):
+            return " · ".join(parts + ["Syntaxfehler", "Tests offen"])
+        if any(c.get("syntax")=="offen" for c in latest):
+            parts.append("Syntax teilweise offen")
         tests = [c for c in self.commands if c["test"]]
         if not tests:
             return " · ".join(parts + ["Tests offen"])

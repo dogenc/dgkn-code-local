@@ -75,7 +75,7 @@ async def execute(root, source, image, check):
         raise
 
 
-async def run(job, root, cfg, image, check, name="", goal="", attempts=0):
+async def run(job, root, cfg, image, check, name="", goal="", attempts=0, *, report=None):
     if not check.strip() or len(check) > 2000:
         raise ValueError("Testbefehl mit 1–2000 Zeichen angeben.")
     original = drafts.snapshot(root, name) if name else None
@@ -106,6 +106,8 @@ async def run(job, root, cfg, image, check, name="", goal="", attempts=0):
                 (source / name).write_bytes(previous.candidate)
             job.append(f"Test {n} · {image}\n")
             code, output = await execute(root, source, image, check)
+            if report is not None:
+                report.shell(check,f"[exit code {code}]\n{output}")
             job.append(f"Exit {code}\n{output[-4000:]}\n")
             if code in (125, 126, 127):
                 raise ValueError("Container oder Testbefehl nicht startbar.")

@@ -1,7 +1,7 @@
 ![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=da14f3ee8306" height="24" alt="Version 2.1.0">
+  <img src="docs/readme/version.svg?v=133c4b543567" height="24" alt="Version 2.2.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -85,15 +85,15 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.1.0)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.2.0)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.1.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.2.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.1.0** · [Lokale Modellverwaltung](#lokale-modellverwaltung) · [Codequalität und Paketprüfung](#codequalität-und-paketprüfung)
+**Neu in v2.2.0** · [Dateiprüfung und Vorschau](#dateien-und-ergebnisse-prüfen) · [DGKNuse 2.0](#bildschirm-kamera-und-desktop)
 
 Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
 öffne ein [SSH-Terminal](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
@@ -125,6 +125,7 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 
 ## Inhalt
 
+- [Dateien und Ergebnisse prüfen](#dateien-und-ergebnisse-prüfen)
 - [Lokale Modellverwaltung](#lokale-modellverwaltung)
 - [Codequalität und Paketprüfung](#codequalität-und-paketprüfung)
 - [Mission Control](#mission-control)
@@ -167,6 +168,150 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Dateien](#dateien)
 - [Tests](#tests)
 - [Lizenz](#lizenz)
+
+## Dateien und Ergebnisse prüfen
+
+Nach `write_file` und `edit_file` liest DGKN die gespeicherten Bytes zurück.
+Bei Änderungen vergleicht es den Inhalt am Ende des Chat-Auftrags erneut.
+`F4` zeigt die Nachweise unter den Diffs und Befehlen. Falls ein späterer
+Befehl eine Datei verändert hat oder sie sich nicht mehr prüfen lässt, bleibt
+der Teststatus offen. Der Endvergleich gilt für reguläre Projektdateien bis
+2 MB. Über die Shell oder externe Programme angelegte Dateien werden nicht
+vollständig erfasst.
+
+Die Syntaxprüfung unterstützt Python, JSON, TOML ab Python 3.11, YAML mit
+PyYAML und JavaScript mit Node.js. Fehlende Prüfer erscheinen als offen.
+Auch bei einem Syntaxfehler ist die Änderung bereits geschrieben.
+Prüfe bei Bedarf den Diff und nutze `/undo`.
+
+**Automatische Nachprüfung** ist im Chat standardmäßig aktiv. Ein lokales
+Modell mit nativen Werkzeugen kann nach Änderungen eine passende Vorschau
+oder einen Test in Docker angeboten bekommen. Jede Ausführung braucht ein
+eigenes Ja. Nach der Prüfung erhält das Modell das Ergebnis und kann
+nachbessern. Pro Aufgabe sind höchstens zwei automatische Prüfrunden und
+nur eine pro Änderungsstand vorgesehen. Das reguläre Schritt- und Kontextlimit
+gilt weiterhin. Mit `/autoverify off` deaktivierst du diese Zusatzrunden,
+mit `/autoverify on` aktivierst du sie wieder. Einzelne Werkzeuganfragen
+bleiben möglich. Bei mehreren Dateitypen hat die HTML-Vorschau Vorrang.
+
+### Vorschau im Terminal
+
+```text
+/preview index.html
+/live index.html
+/preview bericht.pdf
+/preview vision folien.pptx
+/preview video.mp4
+```
+
+Installiere für Browser und Dokumente einmalig die optionalen Pakete.
+
+```shell
+python -m pip install -e ".[preview]"
+python -m playwright install chromium
+```
+
+| Format | Was die Vorschau prüft |
+|---|---|
+| HTML mit lokalen Styles und Skripten | Chromium mit 375, 768 und 1440 Pixeln, Überbreite, Browserfehler, leere Bildquellen, fehlende Alternativtexte und Beschriftungen |
+| PDF | Bis zu zwölf Seiten rendern, einfarbige Seiten und auffällige Zeichenpositionen markieren |
+| DOCX, PPTX, XLSX | Über `soffice` mit privatem LibreOffice-Profil als PDF rendern. In Excel zusätzlich Formeln, gespeicherte Fehlerzellen und Diagramme zählen |
+| PNG, JPEG, GIF, WebP, BMP, TIFF | Größe, Farbmodus, Transparenz und erstes Bild |
+| MP4, MOV, WebM, MKV, AVI | Laufzeit, Anzahl der Tonspuren und Einzelbilder bei 0, 50 und 90 Prozent mit FFmpeg und ffprobe |
+| UTF-8-Text | Auszug der ersten 5.000 Zeichen bei Dateien bis 256 KiB |
+
+Mit ← und → wechselst du die Ansicht, R aktualisiert und Esc schließt sie.
+`/live` lädt die statische HTML-Datei alle fünf Sekunden neu, solange die Galerie
+geöffnet ist. Die letzte Darstellung jeder Seite dient für den Pixelvergleich.
+Die Bilder liegen im privaten Projektordner unter `~/.dgkn/workbench/`.
+Die Vorschau akzeptiert reguläre Dateien bis 64 MiB. Bei Bildern gelten 32 Megapixel.
+
+Für die reine Anzeige ist kein Modell nötig. `/preview vision Datei` sendet
+die gerenderten Ansichten an das ausgewählte lokale Vision-Modell. Das neue
+Chat-Werkzeug `preview_file` liefert nach Freigabe technische Prüfdaten und
+bei Vision-Unterstützung das erste Bild. Die Angaben aus Dateien und Bildern
+bleiben unvertrauenswürdige Daten.
+
+Öffne nur vertrauenswürdige Dokumente. Die Vorschau verwendet lokale Programme.
+HTML führt JavaScript aus und kann freigegebene Projektressourcen laden.
+Der statische Browser blockiert externe Ressourcen und WebSockets.
+Diese Prüfungen garantieren weder korrekte Excel-Berechnungen noch vollständige
+Barrierefreiheit, fehlerfreie Layouts oder die Wiedergabequalität von Tonspuren.
+
+### Entwickeln und testen
+
+Die folgenden Jobs laufen mit dem [lokalen Docker-Image](#codequalität-und-paketprüfung).
+Über `/logs ID` siehst du die Ausgabe und mit `/stop ID` stoppst du den Job.
+
+| Befehl | Wirkung |
+|---|---|
+| `/build` | Erkennt Cargo, CMake, npm, Go oder Python anhand des ersten passenden Manifests |
+| `/build main.cpp` | Eine C- oder C++-Datei kompilieren und in der Kopie starten. Python und JS werden als Einzeldatei auf Syntax geprüft |
+| `/webtest` | npm-Skript dev oder start in der Kopie starten und die Webseite über Port 4173 mit Chromium in drei Breiten prüfen |
+| `/debug demo.py:24 --steps 3` | Haltepunkt setzen, einfache lokale Werte zeigen und drei weitere Zeilenereignisse derselben Datei verfolgen. Ohne steps endet der Prozess am ersten Treffer. Maximal 20 Schritte |
+| `/profile demo.py` | Laufzeit, CPU-Zeit, maximale RAM-Belegung des Python-Prozesses und Funktionsprofil messen |
+| `/coverage` | pytest mit Branch-Coverage ausführen und fehlende Zeilen melden |
+| `/gate ID` | Regressionen durch Vergleich von Original und Entwurf erkennen |
+
+Verwende ein Image mit der benötigten Toolchain und vorinstallierten
+Projektabhängigkeiten. Der Python-Beispielbuild enthält auch coverage.
+Für `/webtest` müssen Node, npm, Playwright, Chromium und die Abhängigkeiten
+des jeweiligen Frameworks im Image auffindbar sein. Das npm-Skript muss
+auf 127.0.0.1:4173 erreichbar sein. Je nach React-, Vue- oder Angular-Projekt
+ist dafür eine Skriptanpassung nötig. Die Container haben keinen Netzzugang
+nach außen. Ein Exitcode 0 allein ist kein Nachweis bestandener Funktionstests.
+Variablen im Debugger können vertrauliche Daten enthalten.
+
+### Aufträge und Nachweise
+
+```text
+/requirements plan Die Rechnung muss Rabatte und Rundung korrekt darstellen
+/requirements add Der Endbetrag hat zwei Nachkommastellen
+/requirements review
+/requirements accept 1 Beispielrechnung geprüft
+/requirements reopen 1
+/evidence
+/evidence 2
+```
+
+`plan` erzeugt bis zu zehn Vorschläge zur Bestätigung. Der lokale Chat erhält
+einen Auszug der Kriterien. `review` bewertet die Kriterien anhand des letzten
+Aufgabenberichts. Die endgültige Abnahme bleibt bei dir. Unter
+`~/.dgkn/workbench/` liegen getrennt pro Projekt eine Kriterienliste und
+bis zu 50 aktuelle Nachweise mit Jobstatus, Ausgabeauszügen oder Dateiprüfungen.
+Debug-Variablen werden dabei ausgelassen. Die Ablage ist im Klartext und
+bleibt nach `/clear` erhalten. Prüfe sensible Inhalte vor dem Weitergeben.
+
+- `/environment` zeigt gefundene Programme im PATH.
+  `/environment install node` installiert unter Windows ein ausgewähltes
+  WinGet-Paket nach Bestätigung. Die erlaubte Liste zeigt `/environment help`.
+- `/testgen preis.py tests/test_preis.py` erstellt oder ergänzt pytest-Tests.
+  Der Zielordner muss bereits existieren. Prüfe den Diff und starte danach
+  `/verify`. Der generierte Code wird beim Schreiben nicht ausgeführt.
+- `/docs` schlägt eine README aus der Projektübersicht vor.
+  `/docs API.md` erstellt eine zusätzliche Übersicht. `/docs CHANGELOG.md`
+  nutzt den nicht vorgemerkten Git-Diff. Änderungen erfordern eine Diff-Freigabe.
+- `/workspace` listet Git-Worktrees. `/workspace new rechnung` legt einen
+  benachbarten Ordner und den Branch `dgkn/rechnung` aus HEAD an. Lokale
+  uncommittete Änderungen werden nicht übernommen. Öffne den neuen Ordner
+  in einer eigenen DGKN-Sitzung.
+- `/recover` zeigt einen unterbrochenen privaten Sitzungsstand und bietet
+  dessen Wiederaufnahme an. Befehle und gestoppte Jobs starten nicht von selbst.
+
+### Anwendungen separat starten
+
+`/apk emulator-5554 app.apk` verlangt ein mit ADB verbundenes Testgerät
+mit Emulator-ID und bestätigter QEMU-Eigenschaft. Nach Freigabe installiert
+DGKN das APK und prüft bei genau einem neu erkannten Paket den Launcher-Start
+und die laufende Prozess-ID. Nutze einen leeren, entbehrlichen Emulator.
+Der Emulator kann online sein und die Installation bleibt bestehen.
+
+`/exe app.exe` übergibt eine einzelne EXE an Windows Sandbox. Das Gastprofil
+deaktiviert Netz, Zwischenablage, Audio- und Videoeingabe sowie virtuelle GPU.
+Ein schreibgeschützter Ordner enthält die Testkopie. Prüfe den Start und
+Dialoge selbst im Gast. Das Startsignal belegt keine erfolgreiche Bedienung.
+Die lokale Kopie bleibt im ausgegebenen Ordner. Ohne Windows Sandbox erfolgt
+kein Start auf dem Host.
 
 ## Lokale Modellverwaltung
 
@@ -1017,7 +1162,7 @@ DGKNuse · Klick · gesperrt (Vision fehlt)
 | Keine Meldung von `tools` | Nur Chat. Auch als Text ausgegebene Werkzeugaufrufe lösen keine Aktionen aus. |
 | `tools` | Werkzeuge für Code, Dateien, Shell und Geräte. Akkustand und Sensorwerte brauchen keine Bilderkennung. |
 | `tools` + `vision` | Einzelbilder von Kamera oder Windows-Hauptbildschirm an ein lokales Modell senden. |
-| Zusätzlich DGKNuse-Freigabe | Ein bestätigter Linksklick oder eine Navigationstaste pro aktueller Windows-Aufnahme. |
+| Zusätzlich DGKNuse-Freigabe | Einzeln bestätigte Eingaben pro aktueller Windows-Aufnahme. Erweiterte Aktionen erfordern eine App-Freigabeliste. |
 | `thinking` | Unterstützt den Denkmodus. Das gibt keine weiteren Werkzeuge frei. |
 
 Die Modellangaben zeigen, welche Eingaben Ollama akzeptiert. Sie belegen keine zuverlässige
@@ -1028,13 +1173,50 @@ Shell, Plugins und selbst gestartete Programme können eigene Hardwarezugriffe h
 
 ### Bildschirm, Kamera und Desktop
 
-**DGKNuse** ist die Desktopsteuerung für Windows. Mit `/dgknuse` prüfst du die
+**DGKNuse 2.0** ist die Desktopsteuerung für Windows. Mit `/dgknuse` prüfst du die
 Freigabe des aktuellen Modells. Bei `/dgknuse Öffne die Registerkarte Ansicht`
 erhält es nach Bestätigung ein Bildschirmfoto und kann bis zu fünf Eingaben
-vorschlagen. In diesem Modus stehen nur Linksklick und Navigationstasten bereit.
+vorschlagen. Ohne App-Liste stehen Linksklick und Navigationstasten bereit.
 Jede Aktion erfordert ein eigenes Ja. Enter im Freigabedialog lehnt ab.
 Nach jedem Schritt vergleicht DGKNuse die Bilder. Bei identischen Pixeln folgt nur
 noch eine Modellbewertung. Sichtbare Änderungen allein belegen keinen Erfolg.
+
+#### Erweiterte Windows-Steuerung
+
+```powershell
+python -m pip install -e ".[desktop]"
+$env:DGKN_USE_APPS = "C:\Windows\System32\notepad.exe"
+dgkn
+```
+
+Trage die tatsächlichen vollständigen EXE-Pfade der erlaubten Programme
+mit Semikolon getrennt ein. Ein Launcher kann einen anderen Prozess öffnen.
+Bei gesetzter Liste laufen Modellaktionen am Desktop über `/dgknuse Ziel`.
+Dafür ist weiterhin `DGKN_COMPUTER_MODELS` erforderlich. Zusätzlich stehen
+Scrollen, Ziehen im selben Fenster, Verschieben, Maximieren, Wiederherstellen,
+Schließen und das Ersetzen von Text in einem fokussierten UI-Automation-Feld
+zur Verfügung. Passwortfelder sind für die Texteingabe gesperrt.
+Die Liste begrenzt das Eingabeziel. Auf Bildschirmfotos können weiterhin andere
+Fenster sichtbar sein. Schließe vertrauliche Inhalte vor der Freigabe.
+
+Für direkte Aktionen ohne Modell verwendest du `/desktop`. Bei Eingaben
+zeigt DGKN vor der zweiten Bestätigung den Zielprozess an. Wechsle jeweils
+innerhalb von drei Sekunden zum Ziel. Ein geändertes Bild kann die Aktion
+abbrechen. Die manuellen Befehle senden keine Bildschirmfotos an ein Modell.
+
+| Befehl | Aktion |
+|---|---|
+| `/desktop windows` · `/desktop inspect` | Fenster auflisten oder sichtbare UI-Automation-Elemente prüfen |
+| `/desktop start C:\Windows\System32\notepad.exe` | Freigegebene Anwendung ohne Argumente starten |
+| `/desktop move 100 80` · `/desktop maximize` · `/desktop restore` · `/desktop close` | Fensterposition in Pixeln oder Fensterzustand ändern |
+| `/desktop text Beispiel` · `/desktop key tab` | Textfeld ersetzen oder eine Navigationstaste senden |
+| `/desktop copy Beispiel` | Zwischenablage überschreiben. Windows-Verlauf und Synchronisierung beachten |
+| `/desktop scroll -2` · `/desktop click 300 500` · `/desktop drag 100 200 300 400` | Mausrad, Klick oder Ziehen. Bildschirmkoordinaten für Klick und Ziehen reichen von 0 bis 999 |
+
+Ein sichtbarer Unterschied ist kein Beweis für einen erfolgreichen Vorgang.
+Schließen kann ungesicherte Arbeit betreffen. Dialoge selbst prüfen. Die
+Freigabeliste ist auf DGKNuse beschränkt. Shell und selbst gestartete Programme
+haben eigene Berechtigungen.
 
 Für die Kamera im Projektordner optional `python -m pip install -e ".[vision]"` ausführen.
 „Was zeigt die Kamera?“ fordert ein Bild von Kamera 0 an. „Was siehst du auf meinem
@@ -1099,7 +1281,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.1.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.2.0`.
 
 ## Start
 
@@ -2063,7 +2245,7 @@ Außerdem gilt:
 
 ## Tools des Agenten
 
-`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `windows_package` · `trash_path` · `screen_view` · `camera_view` · `desktop_click` · `desktop_key` · `scan_devices` · `control_device` · `use_skill` (nur wenn Skills installiert sind)
+`read_file` · `write_file` · `edit_file` · `list_dir` · `glob` · `grep` · `run_shell` (PowerShell) · `fetch_url` · `windows_package` · `trash_path` · `screen_view` · `camera_view` · `desktop_click` · `desktop_key` · `preview_file` · `scan_devices` · `control_device` · `use_skill` (nur wenn Skills installiert sind)
 
 HTTPS-Abrufe nutzen den Windows-Zertifikatsspeicher, so klappen sie auch hinter Virenscannern, die HTTPS prüfen.
 
@@ -2183,7 +2365,9 @@ Code in `dgkn_code/`:
 | `quality.py` | Risikoanalyse, Paketprüfungen und Testvergleich |
 | `lab.py`, `missions.py`, `workbench.py` | Missionen, Containerläufe, Sicherungen und Browservergleich |
 | `intelligence.py` | Python-Analyse, LSP, Embeddings und Modellproben |
-| `dgknuse.py`, `computer.py` | Fähigkeiten, Einzelbilder und DGKNuse |
+| `verification.py`, `preview.py`, `preview_screen.py` | Nachprüfung und Terminalgalerie |
+| `checks.py`, `targets.py`, `delivery.py` | Entwicklungswerkzeuge, Testziele und Nachweise |
+| `dgknuse.py`, `desktop.py`, `computer.py` | Fähigkeiten, Einzelbilder und DGKNuse |
 | `wireless.py` | Funkdiagnose, WLAN-Profile, Bluetooth LE und ADB |
 | `devices.py` | Geräteadapter, Profile und Ereignisse |
 | `history.py` | Checkpoints im Arbeitsspeicher, Undo und Redo |

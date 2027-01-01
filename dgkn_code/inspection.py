@@ -126,6 +126,10 @@ class ReportScreen(Inspector):
                 when = f"nach Änderung {c['revision']} · " if c["revision"] else "vor erster Änderung · "
             self.items.append((f"{c['state'] if c['test'] else 'Shell'} · {when}{c['command']}",
                                f"$ {c['command']}\n{c['output']}"))
+        for c in report.changes:
+            if "syntax" in c:
+                status = {True:"aktuell",False:"abweichend oder unprüfbar"}.get(c.get("current"),"offen")
+                self.items.append((f"Prüfung · {c['path']}",f"Rücklesen nach Schreiben OK · Syntax {c['syntax']} · Endstand {status}\n{c['detail']}"))
 
     def compose(self) -> ComposeResult:
         with Vertical():

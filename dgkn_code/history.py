@@ -62,6 +62,7 @@ def replace_group(root, group, forward):
         for path, before, after in steps:
             replace_file(path, after, lambda: check_content(root, path, before))
             done.append((path, before, after))
+            check_content(root, path, after)
     except (OSError, ValueError, RuntimeError) as error:
         failed = []
         for path, before, after in reversed(done):
@@ -73,6 +74,12 @@ def replace_group(root, group, forward):
         if failed:
             raise OSError("Rücknahme unvollständig. Bitte manuell prüfen: " + ", ".join(failed)) from error
         raise
+
+
+def readback(path, expected):
+    with path.open("rb") as stream:
+        if stream.read(len(expected)+1) != expected:
+            raise OSError("Rücklesefehler. Gespeicherte Datei weicht vom Entwurf ab.")
 
 
 class History:
@@ -93,6 +100,7 @@ class History:
         except (ValueError, OSError):
             tracked = False
         path.write_bytes(data)
+        readback(path, data)
         if tracked and old == data:
             return ""
         self.future.clear()
@@ -112,6 +120,7 @@ class History:
             raise ValueError("Datei zu groß für den Checkpoint.")
         mode = replace_file(path, after, verify)
         self.future.clear()
+        check_content(root, path, after)
         self._record(Change(path, before, after, mode))
 
     def replace_many(self, root, edits):
@@ -170,6 +179,7 @@ def replace_file(path, data, verify):
         temp = Path(stream.name)
     try:
         temp.write_bytes(data)
+        readback(temp, data)
         temp.chmod(mode)
         verify()
         os.replace(temp, path)

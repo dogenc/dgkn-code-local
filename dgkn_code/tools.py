@@ -63,6 +63,8 @@ def _fn(name: str, desc: str, props: dict, required: list[str]) -> dict:
 SHELL_NAME = "PowerShell" if IS_WINDOWS else "bash"
 
 TOOL_SCHEMAS: list[dict] = [
+    _fn("preview_file", "Render local HTML, images, office documents, videos or PDFs after approval. "
+        "Check the observations and first image if vision is available.", {"path":{"type":"string"}},["path"]),
     _fn("read_file", "Read a text file. Returns numbered lines. Use offset/limit for big files.",
         {"path": {"type": "string", "description": "File path (relative to cwd or absolute)"},
          "offset": {"type": "integer", "description": "First line, 1-based (default 1)"},
@@ -400,14 +402,27 @@ def check_syntax(path: Path, content: str) -> str | None:
     return None
 
 
-def _syntax_note(path: Path, content: str, cfg: dict | None) -> str:
-    if cfg is not None and not cfg.get("auto_check", True):
-        return ""
-    err = check_syntax(path, content)
-    if not err:
-        return ""
-    return (f"\n{SYNTAX_MARK} ERROR after this change (the file WAS written, but is now broken):\n{err}\n"
-            "Fix this immediately (read the affected lines, then edit_file) before doing anything else.")
+def _syntax_note(path: Path, content: str, cfg: dict | None, change=None) -> str:
+    import hashlib
+    import importlib.util
+    import shutil
+    ext = path.suffix.lower()
+    supported = ext in (".py",".pyw",".json")
+    if ext in (".toml",".yaml",".yml"):
+        supported = importlib.util.find_spec("tomllib" if ext==".toml" else "yaml") is not None
+    if ext in (".js",".mjs",".cjs"):
+        supported = bool(shutil.which("node"))
+    enabled = cfg is None or cfg.get("auto_check",True)
+    err = check_syntax(path,content) if supported and enabled else None
+    state = "Fehler" if err else "OK" if supported and enabled else "offen"
+    if change is not None:
+        change.update(digest=hashlib.sha256(content.encode("utf-8")).hexdigest(),syntax=state,
+                      detail=(err or "")[:500])
+    note = f"\nRücklesen OK · Syntax {state} · Funktion separat prüfen."
+    if err:
+        return (f"{note}\n{SYNTAX_MARK} ERROR after this change (the file WAS written, but is now broken):\n{err}\n"
+                "Fix this immediately (read the affected lines, then edit_file) before doing anything else.")
+    return note
 
 
 def _changed_snippet(new: str, old: str, ctx: int = 3, max_lines: int = 40) -> str:
@@ -438,12 +453,14 @@ def _write_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskRep
             before = None
     path.parent.mkdir(parents=True, exist_ok=True)
     note = ws.history.write(ws.cwd, path, content.encode("utf-8"))
+    change = None
     if report is not None and (not existed or before != content):
         label = _rel(ws, path)
         diff = ("Vorheriger Inhalt nicht als Text lesbar." if before is None else make_diff(before, content, label))
-        report.changes.append({"path": label, "diff": diff or "(leere Datei erstellt)"})
+        change = {"path": label, "diff": diff or "(leere Datei erstellt)"}
+        report.changes.append(change)
     n = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
-    return f"{'Überschrieben' if existed else 'Erstellt'}: {_rel(ws, path)} ({n} Zeilen)" + _syntax_note(path, content, cfg) + note
+    return f"{'Überschrieben' if existed else 'Erstellt'}: {_rel(ws, path)} ({n} Zeilen)" + _syntax_note(path, content, cfg, change) + note
 
 
 def _edit_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskReport | None = None) -> str:
@@ -452,11 +469,13 @@ def _edit_file(ws: Workspace, a: dict, cfg: dict | None = None, report: TaskRepo
     new = _edit_apply(text, a["old_text"], a["new_text"], bool(a.get("replace_all")))
     note = ws.history.write(ws.cwd, path, new.encode("utf-8"))
     diff = make_diff(text, new, _rel(ws, path), context=1)
+    change = None
     if diff and report is not None:
-        report.changes.append({"path": _rel(ws, path), "diff": diff})
+        change = {"path": _rel(ws, path), "diff": diff}
+        report.changes.append(change)
     added = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
     removed = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
-    return (f"Bearbeitet: {_rel(ws, path)} (+{added} −{removed})" + _syntax_note(path, new, cfg)
+    return (f"Bearbeitet: {_rel(ws, path)} (+{added} −{removed})" + _syntax_note(path, new, cfg, change)
             + _changed_snippet(new, text) + note)
 
 

@@ -11,10 +11,10 @@ import httpx
 
 from . import (connectors, devices, dgknuse, drafts, intelligence, knowledge, missions, project,
                routing, security, services, ssh_client, terminal, workbench)
-from . import challenge, model_center, quality
+from . import challenge, model_center, quality, verification
 from .job_view import MissionScreen
 
-COMMANDS = model_center.COMMANDS + [
+COMMANDS = verification.COMMANDS + model_center.COMMANDS + [
     ("/challenge", "Modelle", "Lokale Modelle mit drei Python-Aufgaben in Docker vergleichen"),
     ("/pipeline", "a.py b.py -- Ziel", "Python-Paket entwerfen, testen, korrigieren und prüfen"),
     ("/preflight", "Datei", "Syntax, Abhängigkeiten und passende Tests ermitteln"),
@@ -145,6 +145,8 @@ async def launch(app, cmd, arg):
         if not app.ws.trusted or app.ws.cwd != root or app.ws.link and app.ws.link.service == "obd":
             raise ValueError("Arbeitsbereich geändert.")
 
+    if cmd in verification.NAMES:
+        return await verification.dispatch(app, cmd, arg, consent)
     if any(row[0] == cmd for row in model_center.COMMANDS):
         return await app.info(await model_center.dispatch(app, cmd, arg, consent))
     if cmd == "/dgknuse":
