@@ -96,3 +96,12 @@ def test_passive_hotplug(monkeypatch):
 def test_bridge_is_not_proof():
     port = SimpleNamespace(vid=0x1A86, pid=0x7523, description="UART")
     assert "Board unbekannt" in devices.serial_label(port)
+
+
+def test_trash_rejects_mounted_parent(ws, monkeypatch):
+    folder = ws.cwd / "mounted"
+    folder.mkdir()
+    (folder / "data.txt").write_text("protected")
+    monkeypatch.setattr(maintenance.os.path, "ismount", lambda path: path == folder)
+    with pytest.raises(ValueError, match="Laufwerke"):
+        maintenance.preview(ws, "trash_path", {"path": "mounted/data.txt"})

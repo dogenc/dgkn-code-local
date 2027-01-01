@@ -33,7 +33,7 @@ def _target(ws, path):
         target /= part
         attr = getattr(target.lstat(), "st_file_attributes", 0)
         if (target.is_symlink() or attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                or target.is_mount() or part.lower() == ".git" or security.is_sensitive(target)):
+                or os.path.ismount(target) or part.lower() == ".git" or security.is_sensitive(target)):
             raise ValueError("Links, Laufwerke, Git-Daten und sensible Pfade sind geschützt.")
     if target == ws.cwd or not target.resolve(strict=True).is_relative_to(ws.cwd):
         raise ValueError("Projektwurzel oder externer Pfad.")
