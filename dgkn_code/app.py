@@ -49,6 +49,8 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("/intro", "[an|aus]", "Matrix-Intro beim Start an/aus (einmalig: dgkn --no-intro)"),
         ("/gedanken", "[offen|auto]", "Gedanken-Anzeige: offen = immer mitlesen, auto = nach dem Denken zuklappen · Strg+O alle auf/zu"),
         ("/yolo", "", "Auto-Approve an/aus (Schreiben & Shell ohne Nachfrage)"),
+        ("/loop", "[on|off]", "Dauerlauf für lokale Aufgaben und lange Antworten"),
+        ("/storage", "[show ID|delete ID|clean|index]", "Projektdateien und Vorschau-Cache prüfen"),
         ("/compact", "", "Verlauf jetzt zusammenfassen, um Kontext zu sparen"),
         ("/kontext", "", "Modellkontext ansehen, Ausgaben kürzen und Auszüge merken (F3)"),
         ("/ergebnis", "", "Diffs und Befehlsausgaben der letzten Aufgabe öffnen (F4)"),
@@ -1133,9 +1135,11 @@ class DGKNApp(App):
         if model:
             self.cfg["model"] = model
         self.ws = tools.Workspace(cwd)
+        self.ws.history.storage_root = self.ws.cwd
         self._ports = {}
         self._ports_busy = False
         self.job_pool = jobs.Jobs()
+        self.continuous = False
         self.auto_verify = True
         self.smart_memory = self.auto_model = self.auto_index = False
         self.session_status = "ready"
@@ -1560,10 +1564,12 @@ class DGKNApp(App):
         return result
 
     def reset_project(self):
+        self.continuous = False
         self.auto_verify = True
         self.smart_memory = self.auto_model = self.auto_index = False
         self.ws.link = None
         self.ws.history = tools.history.History()
+        self.ws.history.storage_root = self.ws.cwd
         self.ws.device_snapshot.clear()
         self.ws.device_events.clear()
         self._last_output = self.last_goal = self.next_step = self._save_warning = ""
@@ -2384,6 +2390,17 @@ class DGKNApp(App):
             self._set_busy(False)
 
     @work(exclusive=True, group="agent")
+    async def storage_command(self, args):
+        from . import storage
+        self._set_busy(True, "Projektspeicher")
+        try:
+            await storage.command(self, args)
+        except (ValueError, OSError, RuntimeError) as exc:
+            await self.error(str(exc))
+        finally:
+            self._set_busy(False)
+
+    @work(exclusive=True, group="agent")
     async def knowledge_command(self, cmd, arg):
         self._set_busy(True, "Projektwissen")
         try:
@@ -3199,6 +3216,20 @@ class DGKNApp(App):
                 t.add_row("Audit-Log", str(security.LOG_DIR))
                 t.add_row("", "/trust remove – Vertrauen für diesen Ordner entziehen")
                 await self._add(Static(t, classes="info"))
+        elif cmd == "/loop":
+            if self.busy or args not in ([], ["on"], ["off"]):
+                return await self.error("Im Leerlauf /loop on oder /loop off verwenden.")
+            if args == ["on"] and (not self.agent or not self.agent.loop_available()):
+                return await self.error("Dauerlauf benötigt lokalen Host, vertrauenswürdigen Ordner, "
+                                        "aktiven Schleifenschutz und getrennte Konnektoren.")
+            if args:
+                self.continuous = args == ["on"]
+            state = ("aktiv" if self.agent and self.agent.loop_available() else "pausiert") if self.continuous else "aus"
+            await self.info(f"Dauerlauf {state} · /loop on oder off · Esc stoppt den Auftrag")
+        elif cmd == "/storage":
+            if not self.ws.trusted or self.busy:
+                return await self.error("Vertrauter Ordner ohne aktive Hauptaufgabe erforderlich.")
+            self.storage_command(args)
         elif cmd == "/compact":
             self.run_compact()
         elif cmd in ("/kontext", "/context"):

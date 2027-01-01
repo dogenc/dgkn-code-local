@@ -497,3 +497,49 @@ def test_native_connector_gate(tmp_path, monkeypatch):
     assert "Untrusted connector data" in str(a.client.requests[-1])
     a.capabilities = []
     assert not a.tool_schemas()
+
+
+def continuous_ui(saved=True):
+    from dgkn_code.session import SaveResult
+    ui = FakeUI()
+    ui.continuous = True
+    ui.save_state = lambda: SaveResult(saved)
+    return ui
+
+
+def test_loop_crosses_multiple_step_boundaries(tmp_path):
+    a = make(tmp_path, [call("list_dir", path="."), call("list_dir", path="."), say("fertig")], max_steps=1)
+    ui = continuous_ui()
+    asyncio.run(a.run("prüfen", ui))
+    assert not a.stopped and a.messages[-1]["content"] == "fertig"
+    assert sum("Dauerlauf · Runde" in line for line in ui.infos) == 2
+
+
+def test_loop_preserves_tail_and_goal_across_compaction(tmp_path):
+    chunk = say("Abschnitt 1")[0]
+    chunk.update(done_reason="length", prompt_eval_count=15000)
+    a = make(tmp_path, [[chunk], say("Zusammenfassung"), say("Abschnitt 2")], caps=(), max_steps=1)
+    asyncio.run(a.run("Schreibe Buch", continuous_ui()))
+    assert not a.stopped and a.messages[-1]["content"] == "Abschnitt 2"
+    assert "Schreibe Buch" in a.messages[-2]["content"] and "Abschnitt 1" in a.messages[-2]["content"]
+
+
+def test_loop_stops_on_failed_checkpoint_and_incomplete_call(tmp_path):
+    a = make(tmp_path, [call("list_dir", path=".")], max_steps=1)
+    asyncio.run(a.run("lesen", continuous_ui(False)))
+    assert a.stopped and len(a.client.requests) == 1
+    chunk = call("write_file", path="partial", content="bad")[0]
+    chunk["done_reason"] = "length"
+    a = make(tmp_path, [[chunk]])
+    asyncio.run(a.run("schreiben", continuous_ui()))
+    assert a.stopped and not (tmp_path / "partial").exists()
+
+
+def test_loop_inactive_for_remote_and_repeated_answer_stops(tmp_path):
+    chunk = say("gleich")[0]
+    chunk["done_reason"] = "length"
+    a = make(tmp_path, [[chunk]] * 4, max_steps=1)
+    asyncio.run(a.run("schreibe", continuous_ui()))
+    assert a.stopped and len(a.client.requests) == 4
+    a.cfg["_remote"] = True
+    assert not a.loop_available()

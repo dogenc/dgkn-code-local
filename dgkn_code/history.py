@@ -84,6 +84,7 @@ def readback(path, expected):
 
 class History:
     def __init__(self):
+        self.storage_root = None
         self.past: list[Change | Group] = []
         self.future: list[Change | Group] = []
 
@@ -139,6 +140,13 @@ class History:
 
     def _record(self, change):
         self.past.append(change)
+        if self.storage_root is not None:
+            from . import storage
+            for item in change.changes:
+                try:
+                    storage.remember(self.storage_root, item)
+                except (OSError, ValueError, RuntimeError):
+                    pass  # An optional cleanup record must not invalidate an applied edit.
         while len(self.past) > 40 or sum(len(c.before or b"") + len(c.after) for item in self.past
                                          for c in item.changes) > MAX_TOTAL:
             self.past.pop(0)

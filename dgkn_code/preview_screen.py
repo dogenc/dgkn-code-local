@@ -24,16 +24,17 @@ class Gallery(ModalScreen):
         ("r", "reload", "Neu laden"),
     ]
 
-    def __init__(self, root, name, paths, live):
+    def __init__(self, root, name, paths, live, *, cached=False):
         super().__init__()
         self.root, self.filename, self.paths, self.live = root, name, paths, live
+        self.cached = cached
         self.index = 0
         self.loading = False
 
     def compose(self):
         yield Static(id="gallery-title")
         yield Image(id="gallery-image")
-        yield Static("← → Bild wechseln   R Aktualisieren   Esc Schließen")
+        yield Static("Esc Schließen" if self.cached else "← → Bild wechseln   R Aktualisieren   Esc Schließen")
 
     def on_mount(self):
         self.show_page()
@@ -56,7 +57,7 @@ class Gallery(ModalScreen):
         self.show_page()
 
     def action_reload(self):
-        if not self.loading:
+        if not self.cached and not self.loading:
             self.loading = True
             self.run_worker(self.reload_pages(), exclusive=True)
 

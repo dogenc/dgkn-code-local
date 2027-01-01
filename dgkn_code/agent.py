@@ -444,6 +444,7 @@ class Agent:
             await stream.aclose()  # Verbindung schließen -> Ollama stoppt die Generierung
             if not silent:
                 await ui.on_turn_end()
+        self.length_cut = bool(final and final.get("done_reason") == "length")
         if silent and (not final or final.get("done_reason") == "length" or calls):
             raise OllamaError("Unvollständige Zusammenfassung. Bisheriger Verlauf bleibt erhalten.")
         if final:
@@ -599,15 +600,42 @@ class Agent:
         self._nudges += 1
         return "\n".join(dict.fromkeys(notes)) + "\n" + LOOP_ADVICE.format(skill_hint=hint).strip(), hard
 
+    def loop_available(self):
+        return (self.ws.trusted and not self.ws.link and self.cfg.get("loop_guard", True)
+                and not self.cfg.get("_remote")
+                and urlsplit(self.cfg.get("host", "")).hostname in ("localhost", "127.0.0.1", "::1")
+                and not self.cfg.get("model", "").lower().endswith((":cloud", "-cloud")))
+
     async def _loop(self, ui: UI) -> None:
         verified_revision=0
         verification_rounds=0
-        for step in range(self.cfg["max_steps"]):
+        from collections import deque
+        from itertools import count
+        from hashlib import sha256
+        limit = max(1, self.cfg["max_steps"])
+        goal = self.messages[-1]["content"][:1200]
+        recent = deque(maxlen=32)
+        tail = ""
+        for step in count():
+            looping = getattr(ui, "continuous", False) and self.loop_available()
+            if step and step % limit == 0:
+                if not looping:
+                    break
+                if not ui.save_state().saved:
+                    self.stopped = True
+                    await ui.on_info("Dauerlauf pausiert · Zwischenstand konnte nicht gesichert werden.")
+                    return
+                await ui.on_info(f"↻ Dauerlauf · Runde {step // limit + 1} · {step} Schritte gesichert · Esc stoppt")
+                await asyncio.sleep(0)
             if step and self.needs_compact():
                 await ui.on_info("Sichere Zwischenstand und fasse den bisherigen Verlauf zusammen …")
                 await self.compact(ui)
-                self.messages.append({"role": "user", "content":
-                    "Continue the current task from the summary. Verify prior actions before repeating them."})
+                resume = "Continue the current task from the summary. Verify prior actions before repeating them."
+                if looping:
+                    resume += "\nOriginal request (excerpt): " + goal
+                    if tail:
+                        resume += "\nContinue the interrupted answer without repeating this last excerpt:\n" + tail
+                self.messages.append({"role": "user", "content": resume})
                 self.checkpoint(ui)
             if max(self.stats.ctx_used, self.estimate_tokens()) >= .95 * self.cfg["num_ctx"]:
                 self.stopped = True
@@ -619,6 +647,29 @@ class Agent:
             except asyncio.CancelledError:
                 self.messages.append({"role": "assistant", "content": (content or "") + "\n[Vom Nutzer abgebrochen]"})
                 raise
+            if looping and getattr(self, "length_cut", False):
+                if calls or not content.strip() or self._normalize_calls([], content):
+                    self.stopped = True
+                    await ui.on_info("Unvollständige Ausgabe · kein Werkzeug ausgeführt. Bitte Auftrag prüfen.")
+                    return
+                tail = content[-700:]
+                self.messages.append({"role": "assistant", "content": content})
+                self.messages.append({"role": "user", "content":
+                    "Continue exactly where the answer was cut off. Do not repeat previous text."})
+                await self._update_ctx(ui)
+                self.checkpoint(ui)
+                await ui.on_info("↻ Ausgabelimit erreicht · setze die Antwort fort.")
+            else:
+                tail = ""
+            if looping and (tail or calls):
+                signature = sha256((tail or json.dumps(calls, sort_keys=True)).encode()).digest()
+                if recent.count(signature) >= (3 if tail else 4):
+                    self.stopped = True
+                    await ui.on_info("Dauerlauf pausiert · wiederholte Ausgabe oder Werkzeugfolge.")
+                    return
+                recent.append(signature)
+                if tail:
+                    continue
             from_text = not calls
             calls = self._normalize_calls(calls, content)
             limits = computer.limits(self.capabilities, self.cfg)
@@ -649,7 +700,7 @@ class Agent:
             if not calls:
                 if (getattr(ui,"auto_verify",False) and self.native_tools and self.report and
                         len(self.report.changes)>verified_revision and verification_rounds<2 and
-                        step+1<self.cfg["max_steps"]):
+                        (looping or step+1<limit)):
                     from .verification import automatic
                     verified_revision=len(self.report.changes)
                     verification_rounds+=1
@@ -688,6 +739,10 @@ class Agent:
                 self.messages.append({"role": "user", "content": nudge})
             if cancelled:
                 raise asyncio.CancelledError
+            if looping and self._error_streak >= 5:
+                self.stopped = True
+                await ui.on_info("Dauerlauf pausiert · fünf Werkzeugfehler in Folge.")
+                return
             if hard_stop:
                 self.stopped = True
                 await self._update_ctx(ui)

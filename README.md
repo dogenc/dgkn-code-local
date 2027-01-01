@@ -1,7 +1,7 @@
 ![dgkn Code Local – Dein Coding-Agent für Ollama im Terminal](docs/readme/cover.png?v=5f0786e298e8)
 
 <p align="center">
-  <img src="docs/readme/version.svg?v=133c4b543567" height="24" alt="Version 2.2.0">
+  <img src="docs/readme/version.svg?v=0f61060c22ae" height="24" alt="Version 2.3.0">
   <a href="dgkn_code/ollama_client.py"><img src="docs/readme/ollama.svg?v=e9afde8e0eee" height="24" alt="Ollama"></a>
   <a href="#installation"><img src="docs/readme/windows.svg?v=dcd3c9c219a0" height="24" alt="Windows 10 / 11"></a>
   <a href="#installation"><img src="docs/readme/python.svg?v=4d79ba1288dd" height="24" alt="Python 3.10+"></a>
@@ -85,15 +85,17 @@
   <a href="#sicherheit">Sicherheit</a>
 </p>
 
-![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.2.0)
+![dgkn Code Local mit Pferdelogo, GPU, VRAM, RAM, Kontext, Codeänderung und Testlauf](docs/screenshots/main.png?v=2.3.0)
 
-*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.2.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
+*Simulierte Sitzung in der Terminaloberfläche von dgkn Code v2.3.0. Das Pferdelogo ist in Originalqualität eingebettet. Hardwarewerte, Modellantwort und Testlauf sind Beispieldaten.*
 
 **dgkn Code Local** (`dgkn-code`) startet mit `dgkn`. Beschreibe deine Aufgabe im Terminal. Der Agent durchsucht dein Projekt, zeigt dir
 die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellkontext, mit
 `F4` die Änderungen und Testergebnisse.
 
-**Neu in v2.2.0** · [Dateiprüfung und Vorschau](#dateien-und-ergebnisse-prüfen) · [DGKNuse 2.0](#bildschirm-kamera-und-desktop)
+**Neu in v2.3.0** · [Dauerlauf und Speicherverwaltung](#dauerlauf-und-speicherverwaltung)
+
+**Seit v2.2.0** · [Dateiprüfung und Vorschau](#dateien-und-ergebnisse-prüfen) · [DGKNuse 2.0](#bildschirm-kamera-und-desktop)
 
 Verbinde [GitHub direkt im Chat](#verbindungen-direkt-im-chat),
 öffne ein [SSH-Terminal](#eigenen-server-oder-raspberry-pi-per-ssh-verbinden)
@@ -169,6 +171,55 @@ In kleineren Fenstern bleiben GPU-Last, RAM und VRAM direkt unter der Kopfzeile 
 - [Tests](#tests)
 - [Lizenz](#lizenz)
 
+## Dauerlauf und Speicherverwaltung
+
+Mit `/loop on` kannst du in einem vertrauten Projekt länger schreiben und
+programmieren, ohne nach jeder Schrittrunde „weiter“ einzugeben. Starte danach
+deinen Auftrag wie gewohnt. `/loop` zeigt den Status. **Esc** stoppt den
+laufenden Auftrag. Mit `/loop off` stellst du im Leerlauf das normale
+Schrittlimit wieder her. Beim Start und beim Projektwechsel ist der Modus aus.
+
+- Am Schrittlimit sichert DGKN die Sitzung und beginnt die nächste Runde,
+  solange der Auftrag weitere Werkzeugaufrufe oder Textabschnitte braucht.
+  Eine normale Schlussantwort beendet den Auftrag.
+- Meldet der Server ein Ausgabelimit (`done_reason=length`), fordert DGKN die
+  Fortsetzung des Texts an. Unvollständige native Werkzeugaufrufe werden im
+  Dauerlauf verworfen. Nach einer Zusammenfassung innerhalb des Auftrags
+  erhält das Modell zusätzlich die ersten 1.200 Zeichen des Auftrags und bei
+  unterbrochenen Antworten die letzten 700 Zeichen des Textabschnitts.
+- Der Dauerlauf hat keine feste Rundenzahl. Das Kontextfenster bleibt begrenzt,
+  und Zusammenfassungen können Details verlieren. Sichere wichtige Ergebnisse
+  in Projektdateien. Ein einzelner zu großer Auftrag kann weiterhin scheitern.
+- Voraussetzung sind ein lokaler Modellserver auf dem eigenen Rechner, ein
+  aktivierter Schleifenschutz und kein verbundener Konnektor. Die normalen
+  Freigabeeinstellungen gelten weiterhin. Wiederholungen, fünf Werkzeugfehler
+  in Folge oder eine fehlgeschlagene Rundensicherung halten den Lauf an.
+  Ohne eindeutige Wiederholung kann ein Modell lange weiterarbeiten. Behalte
+  deshalb Laufzeit und Ressourcenverbrauch im Blick.
+
+### Nach dem Projekt aufräumen
+
+Öffne den Projektordner auch später wieder und rufe `/storage` auf.
+Die Anzeige läuft lokal ohne Modell. Sie zeigt Dateigrößen, die Summe der
+erfassten Dateien und separat die Größe der Suchdatenbank.
+
+| Befehl | Wirkung |
+|---|---|
+| `/storage`, `/storage 2` | Je 30 Einträge mit ID, Name, Größe und Schutzstatus anzeigen |
+| `/storage show ID` | Cache-Bild öffnen oder die ersten 4.096 Bytes einer Projektdatei als Text zeigen |
+| `/storage delete ID` | Genau eine angezeigte Datei nach Bestätigung endgültig löschen |
+| `/storage clean` | Alle erkannten Vorschau- und Browservergleichsbilder dieses Projekts nach Bestätigung löschen. Der nächste Bildvergleich erhält eine neue Referenz. |
+| `/storage index` | Suchindex nach Bestätigung leeren, Datenbank verkleinern und automatische Indexierung ausschalten. Lösungsnotizen bleiben erhalten. Mit `/index` lässt sich der Index neu erstellen. |
+
+**Kein Papierkorb und kein Undo für Löschungen.** Die Sammelbereinigung
+behält Projektdateien, Backups, Sitzungen und Nachweise. Für Projektdateien
+speichert DGKN ab v2.3.0 bis zu 2.000 relative Namen und SHA-256-Prüfsummen
+unter `~/.dgkn/workbench/<Projektkennung>/created.json`. Erfasst werden über
+die CLI-Dateihistorie neu angelegte Dateien bis 2 MB. Schon bestehende,
+über die Shell erzeugte oder ältere Dateien werden nicht nachträglich erfasst.
+Bei abweichendem Inhalt ist die Löschung gesperrt. Verlinkte Dateien werden
+übersprungen. Die Liste ist keine vollständige Analyse der Festplatte.
+
 ## Dateien und Ergebnisse prüfen
 
 Nach `write_file` und `edit_file` liest DGKN die gespeicherten Bytes zurück.
@@ -189,8 +240,8 @@ Modell mit nativen Werkzeugen kann nach Änderungen eine passende Vorschau
 oder einen Test in Docker angeboten bekommen. Jede Ausführung braucht ein
 eigenes Ja. Nach der Prüfung erhält das Modell das Ergebnis und kann
 nachbessern. Pro Aufgabe sind höchstens zwei automatische Prüfrunden und
-nur eine pro Änderungsstand vorgesehen. Das reguläre Schritt- und Kontextlimit
-gilt weiterhin. Mit `/autoverify off` deaktivierst du diese Zusatzrunden,
+nur eine pro Änderungsstand vorgesehen. Ohne Dauerlauf gilt das reguläre Schrittlimit.
+Das Kontextlimit gilt weiterhin. Mit `/autoverify off` deaktivierst du diese Zusatzrunden,
 mit `/autoverify on` aktivierst du sie wieder. Einzelne Werkzeuganfragen
 bleiben möglich. Bei mehreren Dateitypen hat die HTML-Vorschau Vorrang.
 
@@ -1281,7 +1332,7 @@ python -m pip install -e .
 dgkn --version
 ```
 
-Die Versionsabfrage zeigt `dgkn Code v2.2.0`.
+Die Versionsabfrage zeigt `dgkn Code v2.3.0`.
 
 ## Start
 
