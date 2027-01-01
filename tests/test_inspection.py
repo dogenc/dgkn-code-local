@@ -117,6 +117,14 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
                 while not predicate():
                     await pilot.pause(0.02)
 
+            async def click_ready(button):
+                def available():
+                    region = button.region
+                    return (not button.disabled and region.width and region.height
+                            and app.get_widget_at(region.x + region.width // 2, region.y + region.height // 2)[0] is button)
+                await asyncio.wait_for(until(available), 5)
+                assert await pilot.click(button, offset=(button.region.width // 2, button.region.height // 2))
+
             await app.run_agent("Repariere calc").wait()
             await pilot.press("f4")
             assert isinstance(app.screen, ReportScreen)
@@ -128,21 +136,20 @@ def test_task_context_and_report_in_terminal(tmp_path, monkeypatch, native):
             await pilot.click("HeaderInfo", offset=(1, 2))
             assert isinstance(app.screen, ContextScreen)
             screen = app.screen
+            await pilot.pause()
             assert any(e.group == "Projektregeln" and "Project rules" in e.text for e in screen.entries)
             selected = next(i for i, e in enumerate(screen.entries) if e.text == LOG)
             screen.query_one(OptionList).highlighted = selected
             trim = screen.query_one("#trim", Button)
             await asyncio.wait_for(until(lambda: not trim.disabled), 4)
-            trim.focus()
-            await pilot.press("enter")
+            await click_ready(trim)
             await asyncio.wait_for(until(lambda: screen.preview), 4)
+            screen.on_option_list_option_highlighted(None)  # Delayed notification for the same entry.
             assert "Übernehmen" in str(screen.query_one("#trim", Button).label)
             await asyncio.wait_for(until(lambda: not trim.has_class("-active")), 4)
-            trim.focus()
-            await pilot.press("enter")
+            await click_ready(trim)
             await asyncio.wait_for(until(lambda: screen.entries[selected].text != LOG), 4)
-            screen.query_one("#keep", Button).focus()
-            await pilot.press("enter")
+            await click_ready(screen.query_one("#keep", Button))
             await asyncio.wait_for(until(lambda: screen.entries[selected].kept), 4)
             await pilot.press("escape")
             entry = next(e for e in context_view.entries(app.agent) if e.kept)

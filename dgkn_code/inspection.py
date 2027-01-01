@@ -38,6 +38,7 @@ class ContextScreen(Inspector):
         self.readonly = readonly
         self.entries = context_view.entries(agent)
         self.preview = False
+        self.preview_index = None
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -73,10 +74,13 @@ class ContextScreen(Inspector):
         self.select_entry()
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
-        self.select_entry()
+        # A queued highlight for the same row must not discard an active preview.
+        if not self.preview or self.preview_index != self.query_one(OptionList).highlighted:
+            self.select_entry()
 
     def select_entry(self) -> None:
         self.preview = False
+        self.preview_index = None
         index = self.query_one(OptionList).highlighted
         if index is None or index >= len(self.entries):
             return
@@ -101,8 +105,9 @@ class ContextScreen(Inspector):
             else:
                 keep.append(e.slot)
         elif event.button.id == "trim":
-            if not self.preview:
+            if not self.preview or self.preview_index != index:
                 self.preview = True
+                self.preview_index = index
                 compact = context_view.shortened(e.text)
                 self.show_text(compact)
                 event.button.label = f"Übernehmen (−≈{round((len(e.text) - len(compact)) / 3.5)})"
