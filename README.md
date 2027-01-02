@@ -2583,7 +2583,7 @@ und Weitergabe, auch kommerziell. Für die Weitergabe der Anwendung, einschließ
 - Kennzeichne geänderte Varianten als solche. Lege den vollständigen Lizenztext
   einschließlich des Urheberrechtshinweises bei.
 
-> Copyright © 2026 dgkn (DGKN@Labs)
+> Copyright © 2026–2027 dgkn (DGKN@Labs)
 
 Maßgeblich ist die [Lizenzdatei](LICENSE) des jeweiligen Stands. Die neue
 Lizenz gilt ab dem Commit, der sie einführt. Für frühere, unter MIT erhaltene
