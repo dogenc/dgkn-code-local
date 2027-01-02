@@ -1,0 +1,48 @@
+{
+  "commit": "69048091e6fcb042dbb9b9092a3aa2183a09d20f",
+  "run": 53191685293,
+  "result.json": {
+    "ok": true,
+    "unavailable": 0,
+    "correct": 141,
+    "probes": 220,
+    "coding_runs": 22,
+    "failed": 79,
+    "elapsed": 7200.0,
+    "p95_s": 22.76133234300005
+  },
+  "nodes.json": {
+    "http://localhost:11434": {
+      "qwen2.5-coder:1.5b": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668"
+    }
+  },
+  "metrics.json": {
+    "soak": {
+      "count": 1,
+      "errors": 0,
+      "total_ms": 7200012,
+      "tokens": 0,
+      "peak_rss": 74330112,
+      "error_rate": 0.0,
+      "mean_ms": 7200012
+    },
+    "probe": {
+      "count": 198,
+      "errors": 57,
+      "total_ms": 107765,
+      "tokens": 749,
+      "peak_rss": 74321920,
+      "error_rate": 0.2879,
+      "mean_ms": 544
+    },
+    "coding_probe": {
+      "count": 22,
+      "errors": 22,
+      "total_ms": 501837,
+      "tokens": 0,
+      "peak_rss": 74285056,
+      "error_rate": 1.0,
+      "mean_ms": 22811
+    }
+  }
+}

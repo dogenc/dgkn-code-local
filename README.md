@@ -84,6 +84,8 @@
 
 **[3.0.0 · Enterprise Edition](docs/RELEASE.md)** · [Operations guide](docs/OPERATIONS.md) · Run offline Docker tests, review proposed repairs, compare code submissions and check local Ollama replicas with `dgkn --ops console`.
 
+**[Two-hour Ollama test](docs/ENDURANCE.md)** · The 1.5B model completed 220 probes without a service error. It passed 141 of 198 arithmetic checks and no complete three-task coding round in 22 attempts. This measures one model and configuration.
+
 ## Quick start
 
 On Windows 10 or 11, install [Ollama](https://ollama.com/download), Git and Python 3.10+.
@@ -130,6 +132,8 @@ die geplanten Änderungen und führt Tests aus. Mit `F3` prüfst du den Modellko
 `F4` die Änderungen und Testergebnisse.
 
 **Neu in v3.0.0** · [Enterprise Edition](docs/RELEASE.md) · [Systemrichtlinien, Modellwahl und geprüfte Updates](docs/OPERATIONS.md#enterprise-edition)
+
+**[Zweistündiger Modelltest](docs/ENDURANCE.md)** · Bei 220 Prüfungen mit `qwen2.5-coder:1.5b` trat kein Verfügbarkeitsfehler auf. 141 von 198 Rechenaufgaben waren richtig. Keine der 22 Coding-Runden bestand alle drei Aufgaben. Für dieses Modell empfehlen wir die manuelle Prüfung von Änderungen und unabhängige Tests.
 
 **Seit v2.5.0** · [Betriebsmodus und Grenzen](docs/OPERATIONS.md)
 
